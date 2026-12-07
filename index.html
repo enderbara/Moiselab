@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#101010">
+<title>&nbsp;</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
+<script>
+/* personalidade salva: título da aba e letra da logo já corretos desde o primeiro quadro */
+(function () {
+  try {
+    var N = { moises: 'Moisés AI', clara: 'Clara AI', lunara: 'Lunara AI', barbara: 'Bárbara AI', lorena: 'Lorena AI', davi: 'Davi V', luan: 'Luan' };
+    var L = { moises: 'M', clara: 'C', lunara: 'L', barbara: 'B', lorena: 'L', davi: 'D', luan: 'L' };
+    var sv = localStorage.getItem('moises_persona'), have = JSON.parse(localStorage.getItem('moises_have') || '[]');
+    var old = localStorage.getItem('moises_unlocked') === '1' && ['clara', 'lunara', 'barbara', 'lorena'].indexOf(sv) > -1;
+    window.__P = (sv && N[sv] && (sv === 'moises' || have.indexOf(sv) > -1 || old)) ? sv : 'moises';
+    window.__PN = N[window.__P]; window.__PL = L[window.__P];
+    document.title = window.__PN;
+  } catch (e) { window.__P = 'moises'; }
+})();
+</script>
+<style>
+  :root {
+    --fs: clamp(34px, 7vw, 52px);
+    --fs2: clamp(15px, 3.6vw, 18px);
+    --ease: cubic-bezier(.65, 0, .35, 1);
+    --out: cubic-bezier(.16, 1, .3, 1);
+  }
+  * { box-sizing: border-box; }
+  html { overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
+  * { -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #101010; font-family: "Sora", "Segoe UI", system-ui, sans-serif; color: #fff; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); height: var(--vh, 100dvh); transform: translateY(var(--vt, 0px)); overflow: hidden; }
+
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  @keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+  @keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes fillin { from { background-color: transparent; color: #fff; } to { background-color: #fff; color: #101010; } }
+  @keyframes spark { from { opacity: 0; transform: scale(0) rotate(-90deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+
+  /* ---------- tela de carregamento ---------- */
+  .loader { position: fixed; inset: 0; z-index: 100; background: #101010; display: flex; align-items: center; justify-content: center; transition: opacity .7s ease; }
+  .loader.hide { opacity: 0; pointer-events: none; }
+  .loader.hide .lg * { animation-play-state: paused; }
+  .lg { width: 96px; height: 91px; overflow: visible; }
+  .lg .d { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .lg .lring  { stroke-width: 2;   animation: l-ring 2.3s infinite; }
+  .lg .lm     { stroke-width: 3.6; animation: l-m 2.3s infinite; }
+  .lg .lspark { fill: #fff; transform-box: fill-box; transform-origin: center; opacity: 0; animation: l-spark 2.3s infinite; }
+  @keyframes l-ring {
+    0%   { stroke-dashoffset: 1;  animation-timing-function: cubic-bezier(.65,0,.35,1); }
+    32%  { stroke-dashoffset: 0; }
+    54%  { stroke-dashoffset: 0;  animation-timing-function: cubic-bezier(.65,0,.35,1); }
+    86%  { stroke-dashoffset: -1; }
+    100% { stroke-dashoffset: -1; }
+  }
+  @keyframes l-m {
+    0%   { stroke-dashoffset: 1;  animation-timing-function: cubic-bezier(.65,0,.35,1); }
+    9%   { stroke-dashoffset: 1;  animation-timing-function: cubic-bezier(.65,0,.35,1); }
+    36%  { stroke-dashoffset: 0; }
+    55%  { stroke-dashoffset: 0;  animation-timing-function: cubic-bezier(.65,0,.35,1); }
+    84%  { stroke-dashoffset: -1; }
+    100% { stroke-dashoffset: -1; }
+  }
+  @keyframes l-spark {
+    0%, 25% { opacity: 0; transform: scale(0) rotate(-90deg); animation-timing-function: cubic-bezier(.34,1.56,.64,1); }
+    39%, 53% { opacity: 1; transform: scale(1) rotate(0); animation-timing-function: cubic-bezier(.65,0,.35,1); }
+    68%, 100% { opacity: 0; transform: scale(0) rotate(90deg); }
+  }
+
+  /* o conteúdo só anima depois que a tela de carregamento some */
+  .app { width: 100%; display: flex; flex-direction: column; align-items: center; }
+  body:not(.go) .app, body:not(.go) .app * { animation-play-state: paused !important; }
+
+  /* ---------- topo ---------- */
+  .head { text-align: center; margin-bottom: 34px; }
+
+  .logo { width: 76px; height: 72px; display: block; margin: 0 auto 16px; overflow: visible; }
+  .logo .draw { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .logo .ring { stroke-width: 2; animation: draw 1s var(--ease) forwards; }
+  .logo .m { stroke-width: 3.6; animation: draw .8s .3s var(--ease) forwards; }
+  .logo .spark { fill: #fff; transform-box: fill-box; transform-origin: center; opacity: 0; animation: spark .7s .8s cubic-bezier(.34,1.56,.64,1) forwards; }
+
+  /* textos já preenchidos, revelados da esquerda p/ direita */
+  .name, .hello { margin: 0; display: flex; align-items: center; justify-content: center; }
+  .name  { --f: var(--fs);  height: calc(var(--fs) * 1.3); }
+  .hello { --f: var(--fs2); height: calc(var(--fs2) * 1.8); margin-top: 6px; }
+  .txt { --kw: 0; --kh: 0; display: block; overflow: visible; width: calc(var(--f) * var(--kw)); height: calc(var(--f) * var(--kh)); }
+  .txt { animation: wipe var(--d, 1s) var(--ease) backwards; }
+  .name .lt { fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+  .name .lt .dot { fill: #fff; stroke: none; }
+  .hello .txt text { fill: rgba(255,255,255,.62); }
+
+  /* ---------- caixa ---------- */
+  .box { width: 100%; max-width: var(--w, 640px); position: relative; }
+
+  .frame { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+  .frame rect { fill: none; stroke: rgba(255,255,255,.28); stroke-width: 1; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke .4s ease; }
+  .bar .frame rect { animation: draw 1.2s .55s var(--ease) forwards; }
+  .bar:focus-within .frame rect { stroke: #fff; }
+  .chip .frame rect { animation: draw .7s .1s var(--ease) forwards; }
+  .chip.still .frame rect { animation: none; stroke-dashoffset: 0; }
+  .menu .frame rect { transition: stroke-dashoffset .3s ease; }
+  .menu.open .frame rect { stroke-dashoffset: 0; transition: stroke-dashoffset .6s .05s var(--ease); }
+
+  .files { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .files:empty { display: none; }
+  .chip { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; flex: none; width: 88px; height: 88px; padding: 10px 8px 8px; border-radius: 12px; font-size: 11px; animation: pop .4s var(--out) both; transition: opacity .25s ease, transform .25s ease; }
+  .chip.out { opacity: 0; transform: scale(.92); }
+  .chip img { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; flex: none; }
+  .chip .ic { width: 38px; height: 38px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; flex: none; }
+  .chip .ic svg { width: 18px; height: 18px; }
+  .chip .ic svg * { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .8s .25s var(--ease) forwards; }
+  .chip.still .ic svg * { animation: none; stroke-dashoffset: 0; }
+  .chip span { display: block; width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: wipe .6s .3s var(--ease) backwards; }
+  .chip.still span { animation: none; }
+  .chip button { position: absolute; top: 3px; right: 4px; background: none; border: 0; color: rgba(255,255,255,.6); cursor: pointer; font-size: 16px; line-height: 1; padding: 0 3px; transition: color .2s; }
+  .chip button:hover { color: #fff; }
+
+  .bar { display: flex; align-items: flex-end; gap: 6px; padding: 8px; position: relative; border-radius: 26px; }
+
+  .count { position: absolute; right: 20px; top: -22px; font-size: 12px; line-height: 16px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.45); opacity: 0; transform: translateY(4px); transition: opacity .25s ease, transform .3s var(--out), color .25s ease; pointer-events: none; }
+  .count.on { opacity: 1; transform: none; }
+  .count.warn { color: #f5c26b; }
+  .count.max { color: #ff7a7a; }
+  textarea { flex: 1; resize: none; border: 0; outline: 0; background: transparent; color: #fff; font: inherit; font-size: 15px; line-height: 22px; padding: 9px 4px; max-height: 160px; animation: wipe .9s 1s var(--ease) backwards; }
+  textarea::placeholder { color: rgba(255,255,255,.45); }
+
+  /* ---------- modo conversa: saída do topo, logo no canto, balões ---------- */
+  @keyframes wipeout { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 0 100%); } }
+  @keyframes undraw { from { stroke-dashoffset: 0; } to { stroke-dashoffset: -1; } }
+  @keyframes spark-out { from { opacity: 1; transform: scale(1) rotate(0); } to { opacity: 0; transform: scale(0) rotate(90deg); } }
+  
+  body.leaving .name .txt  { animation: wipeout .65s var(--ease) forwards; }
+  body.leaving .hello .txt { animation: wipeout .55s var(--ease) forwards; }
+  body.leaving .logo .ring  { animation: undraw .75s var(--ease) forwards; }
+  body.leaving .logo .m     { animation: undraw .65s .05s var(--ease) forwards; }
+  body.leaving .logo .spark { animation: spark-out .45s var(--ease) forwards; }
+
+  body.chat { justify-content: flex-start; padding: 0; }
+  body.chat .app { height: 100%; padding: 0 max(20px, env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+  body.chat .head { display: none; }
+
+  .clogo { position: fixed; top: calc(16px + env(safe-area-inset-top)); left: max(20px, env(safe-area-inset-left)); width: 40px; height: 38px; overflow: visible; z-index: 6; pointer-events: none; }
+  .clogo .d { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .clogo .cring { stroke-width: 3; }
+  .clogo .cm { stroke-width: 5.2; }
+  .clogo .cspark { fill: #fff; transform-box: fill-box; transform-origin: center; opacity: 0; }
+  .clogo.show .cring  { animation: draw .9s var(--ease) forwards; }
+  .clogo.show .cm     { animation: draw .75s .25s var(--ease) forwards; }
+  .clogo.show .cspark { animation: spark .7s .7s cubic-bezier(.34,1.56,.64,1) forwards; }
+
+  .msgs { display: none; }
+  body.chat .msgs { display: flex; flex-direction: column; gap: 12px; flex: 1; min-height: 0; width: calc(100% + 40px); max-width: none; margin: 0 -20px; overflow-y: auto; overscroll-behavior: contain; padding: calc(76px + env(safe-area-inset-top)) max(32px, calc(50% + 20px - var(--w, 640px) / 2)) 18px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 64px); mask-image: linear-gradient(to bottom, transparent 0, #000 64px); }
+  .msg { position: relative; align-self: flex-end; max-width: min(88%, 480px); padding: 12px 18px; border-radius: 20px; font-size: var(--mfs, 15px); line-height: var(--mlh, 22px); }
+  .msg > .frame path { fill: none; stroke: rgba(255,255,255,.28); stroke-width: 1; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .8s var(--ease) forwards, bfill .6s .5s ease forwards; }
+  /* balão do usuário: preenchido, com a pontinha embaixo à direita */
+  @keyframes bfill { from { fill: transparent; } to { fill: rgba(255,255,255,.06); } }
+  /* balão da IA: só o contorno branco, pontinha embaixo à esquerda */
+  .msg.ai { align-self: flex-start; }
+  .msg.ai > .frame path { stroke: #fff; animation: draw .9s var(--ease) forwards; }
+  .msg.ai > .frame path { transform-box: fill-box; }
+  .msg .t { white-space: pre-wrap; overflow-wrap: anywhere; animation: wipe .7s .55s var(--ease) backwards; }
+  .msg .att { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .msg .att:last-child { margin-bottom: 0; }
+  .msg .chip { animation-delay: .5s; }
+  .msg .chip .frame rect { animation-delay: .6s; }
+  .msg .chip .ic svg * { animation-delay: .8s; }
+  .msg .chip span { animation-delay: .85s; }
+
+  .chip.paste { cursor: pointer; }
+  .hint { position: absolute; left: 20px; bottom: -22px; font-size: 12px; line-height: 16px; color: #f5c26b; opacity: 0; transform: translateY(4px); transition: opacity .25s ease, transform .3s var(--out); pointer-events: none; }
+  .hint.on { opacity: 1; transform: none; }
+  .chip.paste:hover .frame rect { stroke: #fff; }
+
+  /* painel do texto colado */
+  .pp { position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(0,0,0,.6); opacity: 0; visibility: hidden; transition: opacity .25s ease, visibility 0s linear .25s; }
+  .pp.open { opacity: 1; visibility: visible; transition: opacity .25s ease; }
+  .pp .card { position: relative; width: 100%; max-width: 560px; max-height: min(80vh, 640px); max-height: min(80dvh, 640px); display: flex; flex-direction: column; background: #101010; border-radius: 20px; padding: 16px 18px 18px; transform: translateY(10px) scale(.97); transition: transform .4s var(--out); }
+  .pp.open .card { transform: none; }
+  .pp .card::before { content: ""; position: absolute; inset: 0; border-radius: 20px; border: 1px solid rgba(255,255,255,.28); pointer-events: none; }
+  .pp .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .pp .ttl { font-size: 14px; font-weight: 600; }
+  .pp .x { background: none; border: 0; color: rgba(255,255,255,.6); cursor: pointer; font-size: 22px; line-height: 1; padding: 0 4px; transition: color .2s; }
+  .pp .x:hover { color: #fff; }
+  .pp pre { margin: 0; flex: 1; min-height: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; line-height: 21px; color: rgba(255,255,255,.88); padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.05); scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+  .pp .lim { margin-top: 10px; font-size: 12px; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.5); }
+  .pp .lim.max { color: #ff7a7a; }
+
+  /* lupa "lendo os anexos" antes da resposta */
+  @keyframes scan { 0%, 100% { transform: translate(0,0) rotate(0); } 30% { transform: translate(3px,-2px) rotate(8deg); } 65% { transform: translate(-2px,2px) rotate(-6deg); } }
+  .reading { align-self: flex-start; display: flex; align-items: center; gap: 10px; padding: 4px 6px; font-size: 14px; line-height: 20px; color: rgba(255,255,255,.72); }
+  .reading svg { width: 24px; height: 24px; flex: none; overflow: visible; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform-origin: center; animation: scan 2.2s 1.2s ease-in-out infinite; }
+  .reading svg * { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .7s var(--ease) forwards; }
+  .reading svg path { animation-duration: .45s; animation-delay: .55s; }
+  .reading span { animation: wipe .8s .45s var(--ease) backwards; }
+
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: scale(1); } }
+  .reading .dots { display: flex; gap: 5px; padding: 6px 2px; animation: none; }
+  .reading .dots i { width: 6px; height: 6px; border-radius: 50%; background: #fff; animation: blink 1.1s infinite ease-in-out; }
+  .reading .dots i:nth-child(2) { animation-delay: .18s; }
+  .reading .dots i:nth-child(3) { animation-delay: .36s; }
+
+  /* fórmulas */
+  .msg .t .katex { font-size: 1.08em; }
+  .msg .mathd { display: block; margin: 6px 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+  .msg .mathd .katex-display { margin: 0; }
+
+  /* configurações */
+  .tools { position: fixed; top: calc(14px + env(safe-area-inset-top)); right: max(20px, env(safe-area-inset-right)); z-index: 6; display: flex; gap: 2px; }
+  .tools svg * { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .tools.ready svg * { animation: draw .8s var(--ease) forwards; }
+  .tools.ready .btn:nth-child(2) svg * { animation-delay: .15s; }
+  .tools .btn svg { transition: transform .5s var(--out); }
+  @media (hover: hover) { .tools .btn:hover svg { transform: scale(1.12) rotate(-6deg); } }
+  .sp { position: fixed; inset: 0; z-index: 30; background: #101010; overflow-y: auto; overscroll-behavior: contain; opacity: 0; visibility: hidden; transition: opacity .3s ease, visibility 0s linear .3s; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+  .sp.open { opacity: 1; visibility: visible; transition: opacity .3s ease; }
+  .pg { color: #fff; width: 100%; max-width: 860px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-left)) calc(40px + env(safe-area-inset-bottom)); }
+  .ph { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: calc(12px + env(safe-area-inset-top)) 0 12px; background: linear-gradient(#101010 70%, rgba(16,16,16,0)); }
+  .ph .pt { font-size: 16px; font-weight: 600; }
+  .pb { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 10px; }
+
+  /* animação de entrada das páginas: igual à da logo, em todos os elementos */
+  :is(.sp, .dw).open .rv { animation: wipe .8s var(--ease) var(--d, .3s) backwards; }
+  :is(.sp, .dw).open .frame rect { animation: draw 1s var(--ease) forwards; }
+  :is(.sp, .dw).open .hero svg:not(.frame) * { animation: draw 1.1s .25s var(--ease) forwards; }
+  .still .frame rect { animation: none !important; stroke-dashoffset: 0 !important; }
+  .still .rv, .still.rv { animation: none !important; }
+
+  .hero { position: relative; width: 92px; height: 92px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-bottom: 20px; }
+  .hero svg:not(.frame) { width: 44px; height: 44px; fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .hero svg:not(.frame) * { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .pb h2 { margin: 0 0 8px; font-size: clamp(24px, 5vw, 32px); font-weight: 700; }
+  .pb .lead { margin: 0 0 26px; max-width: 460px; font-size: 14.5px; line-height: 22px; color: rgba(255,255,255,.6); }
+  .sec { display: flex; align-items: center; justify-content: space-between; width: 100%; margin: 34px 0 12px; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.45); }
+  .in { display: flex; gap: 10px; width: 100%; max-width: 460px; }
+  .fld { position: relative; flex: 1; min-width: 0; border-radius: 16px; transition: background .3s ease; }
+  .fld:focus-within { background: rgba(255,255,255,.04); }
+  .fld:focus-within .frame rect { stroke: #fff; }
+  .fld input { width: 100%; border: 0; outline: 0; background: transparent; color: #fff; font: inherit; font-size: 18px; letter-spacing: .18em; text-align: center; text-transform: uppercase; padding: 16px 14px; }
+  .fld input::placeholder { color: rgba(255,255,255,.3); }
+  .gob { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 22px; border: 0; border-radius: 16px; background: transparent; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .25s ease, color .25s ease, transform .2s ease; }
+  .gob[hidden], .more[hidden] { display: none; }
+  .gob.wide { width: 100%; max-width: 460px; margin-top: 14px; }
+  @media (hover: hover) { .gob:hover { background: #fff; color: #101010; } }
+  .gob:active { background: #fff; color: #101010; transform: scale(.97); }
+  .note { min-height: 20px; margin-top: 14px; font-size: 13.5px; line-height: 20px; color: rgba(255,255,255,.6); max-width: 460px; }
+  .note.ok { color: #8be0a4; } .note.err { color: #ff7a7a; }
+  .rows { width: 100%; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+  .rw { position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 16px; }
+  .rw.on .frame rect { stroke: #fff; }
+  .rw .lt, .pc .lt { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 17px; }
+  .rw .tx { flex: 1; min-width: 0; } .rw b { display: block; font-size: 14.5px; } .rw small { color: rgba(255,255,255,.5); font-size: 12.5px; }
+  .rw .st { flex: none; font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid rgba(255,255,255,.28); color: rgba(255,255,255,.6); }
+  .rw.on .st { background: #fff; color: #101010; border-color: #fff; font-weight: 600; }
+  .opts { width: 100%; display: grid; grid-template-columns: 1fr; gap: 14px; text-align: left; }
+  @media (min-width: 760px) { .opts { grid-template-columns: 1fr 1fr; } }
+  .pc { position: relative; display: flex; flex-direction: column; gap: 12px; padding: 20px; border: 0; border-radius: 24px; background: transparent; color: #fff; font: inherit; text-align: left; cursor: pointer; transition: background .3s ease, transform .3s var(--out); }
+  @media (hover: hover) { .pc:hover { transform: translateY(-2px); } .pc:hover .frame rect { stroke: rgba(255,255,255,.7); } }
+  .pc:active { transform: scale(.985); }
+  .pc.on { background: rgba(255,255,255,.07); }
+  .pc.on .frame rect { stroke: #fff; }
+  .pc .hd { display: flex; align-items: center; gap: 14px; }
+  .pc .lt { width: 66px; height: 68px; border: 0; border-radius: 0; font-size: 0; overflow: visible; }
+  .pc .lt .mini { display: block; width: 100%; height: 100%; overflow: visible; }
+  .pc .nm { font-size: 18px; font-weight: 700; }
+  .pc .tg { font-size: 13px; color: rgba(255,255,255,.62); margin-top: 2px; }
+  .pc .ds { margin: 0; font-size: 14px; line-height: 22px; color: rgba(255,255,255,.78); }
+  .pc .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pc .tags i { font-style: normal; font-size: 12px; padding: 4px 10px; border-radius: 99px; border: 1px solid rgba(255,255,255,.25); color: rgba(255,255,255,.75); }
+  .pc .sel { margin-top: auto; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.5); }
+  .pc.on .sel { color: #fff; }
+  .more { position: relative; width: 100%; margin-top: 14px; padding: 20px; border-radius: 24px; text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .more .mt { font-size: 16px; font-weight: 700; } .more .ms { font-size: 13.5px; color: rgba(255,255,255,.6); }
+  .more .gob { margin-top: 10px; }
+  .foot { margin: 22px 0 0; font-size: 12.5px; line-height: 19px; color: rgba(255,255,255,.4); max-width: 520px; }
+
+  /* menu lateral com as conversas salvas */
+  .dw { position: fixed; inset: 0; z-index: 40; visibility: hidden; transition: visibility 0s linear .5s; }
+  .dw.open { visibility: visible; transition: none; }
+  .dbg { position: absolute; inset: 0; background: rgba(0,0,0,.6); opacity: 0; transition: opacity .35s ease; }
+  .dw.open .dbg { opacity: 1; }
+  .dp { position: absolute; left: 0; top: 0; bottom: 0; width: min(350px, 88vw); display: flex; flex-direction: column; padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); background: #101010; border-right: 1px solid rgba(255,255,255,.2); transform: translateX(-102%); transition: transform .5s var(--out); }
+  .dw.open .dp { transform: none; }
+  .dh { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .dt { font-size: 17px; font-weight: 700; }
+  .newc, .clr { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; padding: 0 12px; border: 0; border-radius: 14px; background: transparent; color: #fff; font: inherit; font-size: 14px; cursor: pointer; transition: background .25s ease, color .25s ease; }
+  .newc svg { width: 16px; height: 16px; }
+  @media (hover: hover) { .newc:hover, .clr:hover:not(:disabled) { background: #fff; color: #101010; } }
+  .clr:disabled { opacity: .35; cursor: default; }
+  .clr.sure { background: #fff; color: #101010; }
+  .dl { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 14px -4px; padding: 2px 4px; display: flex; flex-direction: column; gap: 8px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+  .ci { position: relative; display: flex; align-items: center; gap: 6px; padding: 10px 6px 10px 14px; border-radius: 14px; cursor: pointer; transition: opacity .25s ease, transform .25s ease, background .25s ease; }
+  .ci.cur { background: rgba(255,255,255,.07); }
+  .ci.cur .frame rect { stroke: #fff; }
+  @media (hover: hover) { .ci:hover .frame rect { stroke: rgba(255,255,255,.7); } }
+  .ci.out { opacity: 0; transform: translateX(-14px); }
+  .ci .tx { flex: 1; min-width: 0; }
+  .ci .ti { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ci .me { margin-top: 2px; font-size: 12px; color: rgba(255,255,255,.5); }
+  .ci .del { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: rgba(255,255,255,.55); display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .2s ease, color .2s ease; }
+  .ci .del svg { width: 16px; height: 16px; }
+  @media (hover: hover) { .ci .del:hover { background: rgba(255,255,255,.12); color: #fff; } }
+  .dl .empty { padding: 36px 10px; text-align: center; font-size: 13.5px; line-height: 20px; color: rgba(255,255,255,.45); }
+  .dn { min-height: 18px; margin-bottom: 8px; font-size: 12.5px; text-align: center; color: #f5c26b; }
+
+
+  /* flores na base do círculo da logo (personalidades femininas) */
+  @keyframes fl-in  { 0% { stroke-dashoffset: 1; opacity: 0; } 12% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 1; } }
+  @keyframes fl-out { 0% { stroke-dashoffset: 0; opacity: 1; } 65% { opacity: 1; } 100% { stroke-dashoffset: -1; opacity: 0; } }
+  .flw { display: none; }
+  body.fem .flw { display: inline; }
+  .flw * { fill: #101010; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; }
+  .flw .n { fill: none; }
+  .logo .flw * { stroke-width: 1.1; animation: fl-in .7s var(--fd, .5s) var(--ease) forwards; }
+  .clogo .flw * { stroke-width: 2; }
+  .clogo.show .flw * { animation: fl-in .6s var(--fd, .4s) var(--ease) forwards; }
+  body.leaving .logo .flw * { animation: fl-out .5s var(--ease) forwards; }
+
+  /* personalidades: grupos, bloqueadas e flores nos balões */
+  .opts > .sec { grid-column: 1 / -1; margin: 16px 0 0; }
+  .opts > .sec:first-child { margin-top: 0; }
+  .pc.locked { opacity: .55; }
+  .pc.locked .lt { opacity: .7; }
+
+  /* lâmpada que pisca (Davi) e bola de futebol (Luan) */
+  @keyframes bulb-glow  { 0%, 30% { opacity: .4; } 36%, 44% { opacity: 0; } 50%, 82% { opacity: .4; } 88%, 100% { opacity: 0; } }
+  @keyframes bulb-rays  { 0%, 30% { opacity: 1; } 36%, 44% { opacity: 0; } 50%, 82% { opacity: 1; } 88%, 100% { opacity: 0; } }
+  @keyframes ball-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  .lamp, .ball { display: none; }
+  body.davi .lamp, body.luan .ball { display: inline; }
+  .lamp .o, .ball .o { fill: #101010; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: fl-in .7s var(--fd, .5s) var(--ease) forwards; }
+  .lamp .ln, .ball .ln { fill: none; }
+  .ball .w { fill: #fff; }
+  .lamp .glow { fill: #fff; stroke: none; opacity: 0; animation: bulb-glow 1.9s var(--bd, 1.2s) infinite; }
+  .lamp .rays { opacity: 0; animation: bulb-rays 1.9s var(--bd, 1.2s) infinite; }
+  .lamp .rays line { fill: none; stroke: #fff; stroke-linecap: round; }
+  .ball .bn { animation: ball-bounce 1.3s var(--bd, 1.2s) ease-in-out infinite; }
+  .clogo .lamp .o, .clogo .ball .o, .clogo .lamp .glow, .clogo .lamp .rays, .clogo .ball .bn { animation: none; }
+  .clogo.show .lamp .o, .clogo.show .ball .o { animation: fl-in .6s var(--fd, .3s) var(--ease) forwards; }
+  .clogo.show .lamp .glow { animation: bulb-glow 1.9s var(--bd, 1.2s) infinite; }
+  .clogo.show .lamp .rays { animation: bulb-rays 1.9s var(--bd, 1.2s) infinite; }
+  .clogo.show .ball .bn { animation: ball-bounce 1.3s var(--bd, 1.2s) ease-in-out infinite; }
+  body.leaving .logo .lamp .o, body.leaving .logo .ball .o { animation: fl-out .5s var(--ease) forwards; }
+  body.leaving .logo .lamp .glow, body.leaving .logo .lamp .rays { animation: none; opacity: 0; }
+  body.leaving .logo .ball .bn { animation: none; }
+
+  .clogo.show { pointer-events: auto; cursor: pointer; }
+  .clogo:focus-visible { outline: 1px solid rgba(255,255,255,.55); outline-offset: 5px; border-radius: 8px; }
+  .tools.ready .btn:nth-child(3) svg * { animation-delay: .3s; }
+
+  /* ---------- contorno personalizado na tela de carregamento (em loop, junto com a logo) ---------- */
+  @keyframes l-fl { 0% { stroke-dashoffset: 1; opacity: 0; } 4% { opacity: 1; } 30%, 56% { stroke-dashoffset: 0; opacity: 1; } 84% { stroke-dashoffset: -1; opacity: 1; } 88%, 100% { stroke-dashoffset: -1; opacity: 0; } }
+  @keyframes l-glow { 0%, 32% { opacity: 0; } 36%, 42% { opacity: .4; } 46%, 50% { opacity: 0; } 54%, 80% { opacity: .4; } 86%, 100% { opacity: 0; } }
+  @keyframes l-rays { 0%, 32% { opacity: 0; } 36%, 42% { opacity: 1; } 46%, 50% { opacity: 0; } 54%, 80% { opacity: 1; } 86%, 100% { opacity: 0; } }
+  .lg .flw * { stroke-width: 1.1; animation: l-fl 2.3s calc((var(--fd) - .45s) * .3) infinite; }
+  .lg .lamp .o, .lg .ball .o { animation: l-fl 2.3s calc((var(--fd) - .45s) * .3) infinite; }
+  .lg .lamp .glow { animation: l-glow 2.3s infinite; }
+  .lg .lamp .rays { animation: l-rays 2.3s infinite; }
+
+  /* ---------- logo personalizada nos cards de "Escolher personalidade" ---------- */
+  .mini .d { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .mini .ring { stroke-width: 2.2; transition: fill .3s ease; }
+  .mini .m { stroke-width: 4; }
+  .mini .spk { fill: #fff; transform-box: fill-box; transform-origin: center; opacity: 0; }
+  .mini .flw, .mini .lamp, .mini .ball { display: inline; }
+  .mini .flw * { stroke-width: 1.6; }
+  .mini .lamp .glow, .mini .lamp .rays { animation: none; opacity: 0; }
+  .sp.open .mini .ring { animation: draw 1s .15s var(--ease) forwards; }
+  .sp.open .mini .m { animation: draw .8s .4s var(--ease) forwards; }
+  .sp.open .mini .spk { animation: spark .7s .9s cubic-bezier(.34,1.56,.64,1) forwards; }
+  .sp.open .mini .flw * { animation: fl-in .7s var(--fd, .5s) var(--ease) forwards; }
+  .sp.open .mini .lamp .o, .sp.open .mini .ball .o { animation: fl-in .7s var(--fd, .5s) var(--ease) forwards; }
+  .sp.open .mini .lamp .glow { animation: bulb-glow 1.9s var(--bd, 1.2s) infinite; }
+  .sp.open .mini .lamp .rays { animation: bulb-rays 1.9s var(--bd, 1.2s) infinite; }
+  .pc.on .mini .ring { fill: rgba(255,255,255,.16); }
+
+  /* ---------- contorno personalizado do balão da IA: acompanha a borda toda ---------- */
+  @keyframes flag-wave { 0%, 100% { transform: scaleX(1) skewY(0deg); } 50% { transform: scaleX(.8) skewY(-7deg); } }
+  .msg.ai.deco { margin-top: 24px; margin-bottom: 8px; }
+  .bdeco { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 1; }
+  .bdeco .v { fill: none; stroke: #fff; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; animation: fl-in .6s var(--fd, .8s) var(--ease) forwards; }
+  .bdeco .v.fl { fill: #101010; }
+  .bdeco .v.wh { fill: #fff; }
+  .bdeco .v.ch { stroke-dasharray: .018 .012; stroke-dashoffset: 0; }
+  .bdeco.still .v.ch { stroke-dasharray: .018 .012; }
+  .bdeco .lamp, .bdeco .ball { display: inline; }
+  .bdeco.still .v, .bdeco.still .o { animation: none; stroke-dashoffset: 0; opacity: 1; }
+  .bdeco .roll .bn { animation: none; }
+  .bdeco .flagw { transform-box: fill-box; transform-origin: left center; animation: flag-wave 1.8s ease-in-out infinite; }
+
+  /* ---------- ações dos balões: copiar, editar, gerar de novo ---------- */
+  .macts { display: flex; gap: 2px; margin-top: -6px; opacity: .5; transition: opacity .2s ease; }
+  .macts.u { align-self: flex-end; margin-right: 6px; }
+  .macts.ai { align-self: flex-start; margin-left: 10px; }
+  .macts.deco { margin-top: 8px; }
+  .macts:hover, .msg:hover + .macts, .macts:focus-within { opacity: 1; }
+  .macts button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #fff; display: grid; place-items: center; cursor: pointer; transition: background .2s ease, color .2s ease, transform .2s var(--out); }
+  .macts button svg { width: 16px; height: 16px; }
+  .macts button:active { transform: scale(.9); }
+  .macts button[hidden] { display: none; }
+  .macts button.done { color: #8ee6a8; }
+  @media (hover: hover) { .macts button:hover { background: rgba(255,255,255,.12); } }
+  .bar.deco .count { top: -36px; }
+  .box.deco .files { margin-bottom: 22px; }
+  .msg.editing { width: min(88%, 480px); }
+  .msg .ed { display: block; flex: none; width: 100%; padding: 0; margin: 0; resize: none; border: 0; outline: 0; background: transparent; color: #fff; font: inherit; font-size: var(--mfs, 15px); line-height: var(--mlh, 22px); max-height: 200px; animation: none; }
+  .msg .edb { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+  .msg .edb button { font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 99px; border: 1px solid rgba(255,255,255,.35); background: transparent; color: #fff; cursor: pointer; }
+  .msg .edb button.ok { background: #fff; color: #101010; border-color: #fff; }
+
+  /* ---------- adaptação: PC, celular e celular deitado ---------- */
+  @media (min-width: 1100px) { :root { --w: 720px; } .msg { font-size: var(--mfs, 15px); } }
+  @media (max-width: 640px) {
+    textarea { font-size: 16px; }                         /* evita o zoom automático do iPhone */
+    .msg { max-width: 92%; }
+    .pp { padding: 14px; }
+    .pp .card { border-radius: 18px; }
+  }
+  @media (max-width: 400px) {
+    .chip { width: 76px; height: 80px; padding: 8px 6px 6px; }
+    .chip img, .chip .ic { width: 34px; height: 34px; }
+    .files { gap: 6px; }
+    .seg button { font-size: 12px; padding: 8px 2px; }
+  }
+  @media (pointer: coarse) {
+    .chip button { padding: 6px 7px; top: 0; right: 0; }
+    .seg button { padding-top: 11px; padding-bottom: 11px; }
+    .tools .btn { width: 44px; height: 44px; }
+  }
+  @media (max-height: 480px) {
+    .logo { width: 48px; height: 46px; margin-bottom: 8px; }
+    .head { margin-bottom: 14px; }
+    .hello { margin-top: 2px; }
+    body.chat .msgs { padding-top: calc(60px + env(safe-area-inset-top)); }
+  }
+
+  /* ---------- botões ---------- */
+  .btn { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: background .3s ease, opacity .3s ease, transform .2s ease; }
+  .btn svg { width: 20px; height: 20px; }
+  @media (hover: hover) { .btn:hover { background: rgba(255,255,255,.1); } }
+  .btn:active { transform: scale(.92); }
+
+  #plus svg { transition: transform .5s var(--out); }
+  #plus.open svg { transform: rotate(135deg); }
+  #plus.open { background: rgba(255,255,255,.1); }
+  #plus path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .7s 1s var(--ease) forwards; }
+
+  .send { background: #fff; color: #101010; animation: fillin .5s 1.7s ease backwards; }
+  .send:hover { background: #fff; opacity: .85; }
+  .send:disabled { opacity: .25; cursor: default; }
+  .send svg.ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .send svg.ring circle { fill: none; stroke: #fff; stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 1; transform: rotate(-90deg); transform-origin: center; animation: draw .9s .9s var(--ease) forwards; }
+  .send svg.arrow path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .7s 1.1s var(--ease) forwards; }
+
+  /* ---------- menu ---------- */
+  .menu { position: absolute; left: 0; bottom: calc(100% + 10px); min-width: 190px; padding: 6px; background: #101010; border-radius: 16px; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity .25s ease, transform .4s var(--out), visibility 0s linear .25s; }
+  .menu.open { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+  .menu button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 0; background: transparent; color: #fff; font: inherit; font-size: 14px; border-radius: 10px; cursor: pointer; text-align: left; transition: background .25s ease; }
+  .menu button:hover:not(:disabled) { background: rgba(255,255,255,.1); }
+  .menu button:disabled { color: #fff; cursor: default; }
+  .menu svg { width: 18px; height: 18px; }
+  .menu button svg * { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .25s ease; }
+  .menu.open button svg * { stroke-dashoffset: 0; transition: stroke-dashoffset .6s .2s var(--ease); }
+  .menu.open button:nth-child(2) svg * { transition-delay: .28s; }
+  .menu button span { display: inline-block; clip-path: inset(0 100% 0 0); transition: clip-path .2s ease; }
+  .menu.open button span { clip-path: inset(0 0 0 0); transition: clip-path .5s .25s var(--ease); }
+  .menu.open button:nth-child(2) span { transition-delay: .33s; }
+
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+  <div class="loader" id="loader" aria-label="Carregando">
+    <svg class="lg" viewBox="0 0 76 72" fill="none">
+      <circle class="d lring" cx="34" cy="38" r="27" pathLength="1" transform="rotate(-90 34 38)"/>
+      <path class="d lm" d="" pathLength="1"/>
+      <path class="lspark" d="M64 3l2.2 6.8L73 12l-6.8 2.2L64 21l-2.2-6.8L55 12l6.8-2.2z"/>
+    </svg>
+  </div>
+  <script>
+    (function () {
+      var D = { D: 'M25 27V50H32a11.5 11.5 0 0 0 0-23H25', M: 'M22 50V27l12 14 12-14v23', C: 'M45 32.5A11.5 11.5 0 1 0 45 44.5', L: 'M25 27V50H44', B: 'M25 27V50H34a6 6 0 0 0 0-12H25M25 38h8a5.5 5.5 0 0 0 0-11H25' };
+      document.querySelector('.lm').setAttribute('d', D[window.__PL] || D.M);
+      var c = window.__P; document.body.classList.toggle('fem', ['clara', 'lunara', 'barbara', 'lorena'].indexOf(c) > -1);
+      document.body.classList.toggle('davi', c === 'davi'); document.body.classList.toggle('luan', c === 'luan');
+    })();
+  </script>
+
+  <svg class="clogo" id="clogo" viewBox="0 0 76 72" fill="none" aria-hidden="true">
+    <circle class="d cring" cx="34" cy="38" r="27" pathLength="1" transform="rotate(-90 34 38)"/>
+    <path class="d cm" d="M22 50V27l12 14 12-14v23" pathLength="1"/>
+    <path class="cspark" d="M64 3l2.2 6.8L73 12l-6.8 2.2L64 21l-2.2-6.8L55 12l6.8-2.2z"/>
+  </svg>
+
+  <main class="app">
+  <div class="head">
+    <svg class="logo" viewBox="0 0 76 72" fill="none" aria-label="Moisés AI">
+      <circle class="draw ring" cx="34" cy="38" r="27" pathLength="1" transform="rotate(-90 34 38)"/>
+      <path class="draw m" d="M22 50V27l12 14 12-14v23" pathLength="1"/>
+      <path class="spark" d="M64 3l2.2 6.8L73 12l-6.8 2.2L64 21l-2.2-6.8L55 12l6.8-2.2z"/>
+    </svg>
+    <h1 class="name" aria-label="Moisés AI"><svg class="txt" id="nameTxt" viewBox="18 22 174 33" aria-hidden="true" style="--kw:5.6;--kh:1.06">
+      <g class="lt">
+        <path d="M22 50V27l12 14 12-14v23"/>
+        <circle cx="62" cy="42" r="8"/>
+        <path d="M78 34v16"/><circle class="dot" cx="78" cy="27.6" r="1.9"/>
+        <path d="M95.1 35.7A5 4 0 0 0 86 38A5 4 0 0 0 91 42A5 4 0 0 1 96 46A5 4 0 0 1 91 50A5 4 0 0 1 86.9 48.3"/>
+        <path d="M104 42H120A8 8 0 1 0 117.66 47.66"/>
+        <path d="M110.6 30.4L114 26.8"/>
+        <path d="M137.1 35.7A5 4 0 0 0 128 38A5 4 0 0 0 133 42A5 4 0 0 1 138 46A5 4 0 0 1 133 50A5 4 0 0 1 128.9 48.3"/>
+        <path d="M157 50L168.5 27 180 50M162 42.5H175"/>
+        <path d="M188 27V50"/>
+      </g>
+    </svg></h1>
+    <p class="hello" aria-label="O que deseja?"><svg class="txt" id="helloTxt" aria-hidden="true"></svg></p>
+  </div>
+
+  <div class="msgs" id="msgs"></div>
+
+  <div class="box">
+    <div class="menu" id="menu">
+      <button id="pickImg">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.8"/><path d="m21 15-5-5L5 21"/></svg>
+        <span>Enviar imagem</span>
+      </button>
+      <button id="pickFile">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5 12.7 20.8a5.5 5.5 0 0 1-7.8-7.8L13.2 4.7a3.7 3.7 0 0 1 5.2 5.2l-8.3 8.3a1.8 1.8 0 0 1-2.6-2.6l7.6-7.6"/></svg>
+        <span>Enviar arquivo</span>
+      </button>
+    </div>
+
+    <div class="files" id="files"></div>
+
+    <div class="bar">
+      <button class="btn" id="plus" title="Anexar" aria-label="Anexar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14" pathLength="1"/></svg>
+      </button>
+      <textarea id="text" rows="1" maxlength="800" placeholder="Digite sua mensagem..."></textarea>
+      <div class="hint" id="hint" aria-live="polite"></div>
+      <div class="count" id="count" aria-live="polite">0/800</div>
+      <button class="btn send" id="send" title="Enviar" aria-label="Enviar" disabled>
+        <svg class="ring" viewBox="0 0 40 40"><circle cx="20" cy="20" r="19.25" pathLength="1"/></svg>
+        <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7" pathLength="1"/></svg>
+      </button>
+    </div>
+
+    <input type="file" id="imgInput" accept="image/*" multiple>
+    <input type="file" id="fileInput" multiple>
+  </div>
+  </main>
+
+  <div class="tools" id="tools">
+    <button class="btn" id="hiBtn" title="Conversas salvas" aria-label="Conversas salvas"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg></button>
+    <button class="btn" id="rcBtn" title="Código de resgate" aria-label="Código de resgate"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v9H5v-9"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></button>
+    <button class="btn" id="peBtn" title="Personalidade da IA" aria-label="Personalidade da IA"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.5-1.9-.3-1 .4-2.1 1.5-2.1H17a4 4 0 0 0 4-4c0-5-4-10-9-10z"/><circle cx="7.5" cy="11" r=".9"/><circle cx="10" cy="7" r=".9"/><circle cx="14.5" cy="7" r=".9"/><circle cx="17" cy="11" r=".9"/></svg></button>
+  </div>
+
+  <div class="sp" id="rc" aria-hidden="true">
+    <div class="pg" role="dialog" aria-modal="true" aria-label="Código de resgate">
+      <header class="ph"><button class="btn" id="rcX" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="pt rv">Código de resgate</div></header>
+      <div class="pb">
+        <div class="hero"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v9H5v-9"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></div>
+        <h2 class="rv">Tem um código?</h2>
+        <p class="lead rv">Digite o código para liberar novas IAs, cada uma com uma personalidade diferente.</p>
+        <div class="in"><div class="fld"><input type="text" id="rcIn" maxlength="24" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></div><button class="gob" id="rcGo"><span class="rv">Resgatar</span></button></div>
+        <div class="note" id="rcNote" aria-live="polite"></div>
+        <button class="gob wide" id="rcNext" hidden><span class="rv">Escolher personalidade &rarr;</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sp" id="pe" aria-hidden="true">
+    <div class="pg" role="dialog" aria-modal="true" aria-label="Personalidade">
+      <header class="ph"><button class="btn" id="peX" title="Voltar" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button><div class="pt rv">Personalidade</div></header>
+      <div class="pb">
+        <div class="hero"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.9 1.5-1.9-.3-1 .4-2.1 1.5-2.1H17a4 4 0 0 0 4-4c0-5-4-10-9-10z"/><circle cx="7.5" cy="11" r=".9"/><circle cx="10" cy="7" r=".9"/><circle cx="14.5" cy="7" r=".9"/><circle cx="17" cy="11" r=".9"/></svg></div>
+        <h2 class="rv">Mude de personalidade de IA</h2>
+        <p class="lead rv" id="peSub"></p>
+        <div class="sec rv"><span>Todas as IAs</span><span id="peCount"></span></div>
+        <div class="opts" id="peList"></div>
+        <div class="more" id="peMore"><div class="mt rv">Quer mais personalidades?</div><div class="ms rv">Resgate um código para liberar novas IAs.</div><button class="gob" id="peGo"><span class="rv">Resgatar código</span></button></div>
+        <p class="foot rv">Em todas as IAs, pedidos de namoro passam por uma verificação e a conversa é removida.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="dw" id="dw" aria-hidden="true">
+    <div class="dbg" id="dbg"></div>
+    <aside class="dp" role="dialog" aria-modal="true" aria-label="Conversas">
+      <div class="dh"><div class="dt rv">Conversas</div><button class="btn" id="dwX" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+      <button class="newc" id="newChat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="rv">Nova conversa</span></button>
+      <div class="dl" id="dwList"></div>
+      <div class="dn" id="dwNote" aria-live="polite"></div>
+      <button class="clr" id="clrAll"><span class="rv">Limpar tudo</span></button>
+    </aside>
+  </div>
+
+  <div class="pp" id="pp" aria-hidden="true">
+    <div class="card" role="dialog" aria-modal="true" aria-label="Texto colado">
+      <div class="top"><div class="ttl">Texto colado</div><button class="x" id="ppX" title="Fechar" aria-label="Fechar">&times;</button></div>
+      <pre id="ppTxt"></pre>
+      <div class="lim" id="ppLim"></div>
+    </div>
+  </div>
+
+<script src="config.js"></script>
+<script>
+  const NS = 'http://www.w3.org/2000/svg';
+  const text = document.getElementById('text');
+  const send = document.getElementById('send');
+  const plus = document.getElementById('plus');
+  const menu = document.getElementById('menu');
+  const filesEl = document.getElementById('files');
+  const imgInput = document.getElementById('imgInput');
+  const fileInput = document.getElementById('fileInput');
+  const shown = new WeakSet();
+  let attached = [];
+  let aiBusy = false;
+
+  /* ---- tempo: o conteúdo só começa depois da tela de carregamento ---- */
+  const box = document.querySelector('.box');
+  let locked = true;
+  box.inert = true;
+  let goAt = null, textsAt = null;
+  const since = () => goAt === null ? 0 : Math.max(0, (performance.now() - goAt) / 1000);
+
+  function updateUnlock() {
+    if (goAt === null || textsAt === null) return;
+    const at = Math.max(goAt + 2400, textsAt + 1700);
+    setTimeout(() => { locked = false; box.inert = false; }, Math.max(0, at - performance.now()));
+  }
+
+  /* ---- texto preenchido, revelado da esquerda p/ direita ---- */
+  function drawText(svg, str, o) {
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', 0);
+    t.setAttribute('y', 0);
+    t.setAttribute('font-size', 100);
+    t.setAttribute('font-weight', o.weight);
+    t.setAttribute('font-family', 'Sora, "Segoe UI", system-ui, sans-serif');
+    t.style.letterSpacing = o.spacing + 'px';
+    t.textContent = str.replace(/ /g, '\u00A0');
+    svg.appendChild(t);
+    const b = t.getBBox(), p = o.pad;
+    svg.setAttribute('viewBox', (b.x - p) + ' ' + (b.y - p) + ' ' + (b.width + p * 2) + ' ' + (b.height + p * 2));
+    svg.style.setProperty('--kw', (b.width + p * 2) / 100);
+    svg.style.setProperty('--kh', (b.height + p * 2) / 100);
+    svg.style.setProperty('--d', o.dur + 's');
+    svg.style.animationDelay = Math.max(0, o.start - since()) + 's';
+  }
+
+  function startTexts() {
+    const nm = document.getElementById('nameTxt');
+    nm.style.setProperty('--d', '1s');
+    nm.style.animationDelay = Math.max(0, .3 - since()) + 's';
+    applyName();
+    drawText(document.getElementById('helloTxt'), 'O que deseja?', { weight: 400, spacing: 1, start: .7, dur: .8, pad: 4 });
+    textsAt = performance.now();
+    updateUnlock();
+  }
+  const fontsReady = (document.fonts && document.fonts.load
+    ? Promise.race([
+        Promise.all([document.fonts.load('700 100px Sora'), document.fonts.load('400 100px Sora')]),
+        new Promise(r => setTimeout(r, 1500))
+      ])
+    : Promise.resolve()).catch(() => {});
+  fontsReady.then(startTexts);
+
+  /* ---- tela de carregamento: logo entra, sai, em loop; some com fade quando tudo carregou ---- */
+  const loader = document.getElementById('loader');
+  const CYCLE = 2300;          // 1 ciclo = logo entra, para, sai
+  const LOAD_MS = 7950;        // a tela dura ~8s (3 ciclos + pausa com a logo desenhada)
+  function goLive() {
+    goAt = performance.now();
+    document.body.classList.add('go');
+    updateUnlock();
+  }
+  function finishLoader() {
+    loader.classList.add('hide');
+    setTimeout(() => document.getElementById('tools').classList.add('ready'), 250);
+    setTimeout(goLive, 250);
+    setTimeout(() => loader.remove(), 900);
+  }
+  function whenHold() {
+    const ring = loader.querySelector('.lring');
+    const a = ring.getAnimations && ring.getAnimations()[0];
+    if (!a) return setTimeout(finishLoader, 8000);
+    const t = Number(a.currentTime) || 0;
+    if (t < LOAD_MS) return setTimeout(whenHold, LOAD_MS - t + 10);
+    const ph = t % CYCLE;                                   // some com a logo desenhada (pausa do ciclo)
+    const H0 = CYCLE * .40, H1 = CYCLE * .53;
+    if (ph >= H0 && ph <= H1) return finishLoader();
+    setTimeout(finishLoader, ph < H0 ? H0 - ph : CYCLE - ph + H0);
+  }
+  const loaded = document.readyState === 'complete' ? Promise.resolve() : new Promise(r => addEventListener('load', r));
+  Promise.all([Promise.race([loaded, new Promise(r => setTimeout(r, 6000))]), fontsReady]).then(whenHold);
+
+  /* ---- moldura que se desenha sozinha ---- */
+  function addFrame(el, r) {
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'frame');
+    const rect = document.createElementNS(NS, 'rect');
+    rect.setAttribute('pathLength', '1');
+    rect.setAttribute('rx', r);
+    svg.appendChild(rect);
+    const fit = () => {
+      const w = el.offsetWidth, h = el.offsetHeight;
+      svg.setAttribute('width', w); svg.setAttribute('height', h);
+      rect.setAttribute('x', .5); rect.setAttribute('y', .5);
+      rect.setAttribute('width', Math.max(w - 1, 0)); rect.setAttribute('height', Math.max(h - 1, 0));
+    };
+    fit();
+    new ResizeObserver(fit).observe(el);
+    el.prepend(svg);
+  }
+  /* ---- moldura do balão, com a pontinha moderna ---- */
+  function addBubbleFrame(el, r, side) {
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'frame');
+    const path = document.createElementNS(NS, 'path');
+    path.setAttribute('pathLength', '1');
+    svg.appendChild(path);
+    const fit = () => {
+      const w = el.offsetWidth - 1, h = el.offsetHeight - 1, o = .5;
+      svg.setAttribute('width', w + 1); svg.setAttribute('height', h + 1);
+      const d = 'M' + (o + r) + ' ' + o +
+        ' H' + (w - r + o) + ' A' + r + ' ' + r + ' 0 0 1 ' + (w + o) + ' ' + (o + r) +
+        ' V' + (h - 14 + o) +
+        ' C' + (w + o) + ' ' + (h - 5 + o) + ' ' + (w + 2.5 + o) + ' ' + (h - .5 + o) + ' ' + (w + 8 + o) + ' ' + (h + 1 + o) +
+        ' C' + (w + 2 + o) + ' ' + (h + 2.5 + o) + ' ' + (w - 7 + o) + ' ' + (h + o) + ' ' + (w - 13 + o) + ' ' + (h + o) +
+        ' H' + (o + r) + ' A' + r + ' ' + r + ' 0 0 1 ' + o + ' ' + (h - r + o) +
+        ' V' + (o + r) + ' A' + r + ' ' + r + ' 0 0 1 ' + (o + r) + ' ' + o + ' Z';
+      path.setAttribute('d', d);
+      path.setAttribute('transform', side === 'left' ? 'translate(' + (w + 1) + ' 0) scale(-1 1)' : '');
+    };
+    fit();
+    new ResizeObserver(fit).observe(el);
+    el.prepend(svg);
+  }
+
+  addFrame(document.querySelector('.bar'), 26);
+  addFrame(menu, 16);
+  document.querySelectorAll('.menu button svg *').forEach(n => n.setAttribute('pathLength', '1'));
+
+  /* ---- estado ---- */
+  const LIMIT = 800, PASTE_MAX = 20000, count = document.getElementById('count');
+  function updateCount() {
+    const n = text.value.length;
+    count.textContent = n + '/' + LIMIT;
+    count.classList.toggle('on', n > 0);
+    count.classList.toggle('warn', n >= LIMIT * .9 && n < LIMIT);
+    count.classList.toggle('max', n >= LIMIT);
+  }
+  function refresh() { updateCount(); send.disabled = aiBusy || (!text.value.trim() && attached.length === 0); }
+  function autosize() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 160) + 'px'; }
+
+  function buildChip(f, opt) {
+    const chip = document.createElement('div');
+    chip.className = 'chip';
+    if (!opt.animate && shown.has(f)) { chip.style.animation = 'none'; chip.classList.add('still'); } else shown.add(f);
+    if (f.type.startsWith('image/')) {
+      const img = document.createElement('img');
+      img.onload = () => URL.revokeObjectURL(img.src);
+      img.src = URL.createObjectURL(f);
+      chip.appendChild(img);
+    } else {
+      const ic = document.createElement('div');
+      ic.className = 'ic';
+      ic.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path pathLength="1" d="M14 3v5h5"/></svg>';
+      chip.appendChild(ic);
+    }
+    const name = document.createElement('span');
+    name.textContent = f.pasted ? 'Texto colado' : f.name;
+    chip.title = f.pasted ? f.pasted.length.toLocaleString('pt-BR') + ' caracteres' : f.name;
+    if (f.pasted) {
+      chip.classList.add('paste');
+      chip.addEventListener('click', (e) => { if (!e.target.closest('button')) openPaste(f); });
+    }
+    chip.appendChild(name);
+    if (opt.remove) {
+      const rm = document.createElement('button');
+      rm.innerHTML = '&times;';
+      rm.title = 'Remover';
+      rm.onclick = () => opt.remove(chip);
+      chip.appendChild(rm);
+    }
+    addFrame(chip, 12);
+    return chip;
+  }
+
+  function render() {
+    filesEl.innerHTML = '';
+    attached.forEach((f) => {
+      filesEl.appendChild(buildChip(f, { remove: (chip) => {
+        chip.classList.add('out');
+        setTimeout(() => { attached.splice(attached.indexOf(f), 1); render(); refresh(); }, 220);
+      } }));
+    });
+  }
+
+  const MAX_FILES = 4, hintEl = document.getElementById('hint');
+  let hintT;
+  function showHint(msg) {
+    hintEl.textContent = msg; hintEl.classList.add('on');
+    clearTimeout(hintT); hintT = setTimeout(() => hintEl.classList.remove('on'), 2400);
+  }
+  function addFiles(list) {
+    const room = MAX_FILES - attached.length, arr = Array.from(list);
+    if (arr.length > room) showHint('Limite de ' + MAX_FILES + ' anexos');
+    attached = attached.concat(arr.slice(0, Math.max(room, 0)));
+    render(); refresh();
+  }
+
+  const menuBtns = menu.querySelectorAll('button');
+  let readyTimer;
+  menuBtns.forEach(b => b.disabled = true);
+  function setMenu(open) {
+    menu.classList.toggle('open', open);
+    plus.classList.toggle('open', open);
+    clearTimeout(readyTimer);
+    menuBtns.forEach(b => b.disabled = true);
+    if (open) readyTimer = setTimeout(() => menuBtns.forEach(b => b.disabled = false), 900);
+  }
+  menu.addEventListener('click', (e) => e.stopPropagation());
+  plus.onclick = (e) => { e.stopPropagation(); setMenu(!menu.classList.contains('open')); };
+  document.addEventListener('click', () => setMenu(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+  document.getElementById('pickImg').onclick = () => { setMenu(false); imgInput.click(); };
+  document.getElementById('pickFile').onclick = () => { setMenu(false); fileInput.click(); };
+  imgInput.onchange = () => { addFiles(imgInput.files); imgInput.value = ''; };
+  fileInput.onchange = () => { addFiles(fileInput.files); fileInput.value = ''; };
+
+  text.addEventListener('input', () => { autosize(); refresh(); });
+  text.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!send.disabled) send.click(); }
+  });
+  /* texto grande colado vira uma caixinha clicável */
+  const pp = document.getElementById('pp');
+  function openPaste(f) {
+    document.getElementById('ppTxt').textContent = f.pasted;
+    const lim = document.getElementById('ppLim');
+    lim.textContent = f.pasted.length.toLocaleString('pt-BR') + ' / ' + PASTE_MAX.toLocaleString('pt-BR') + ' caracteres' +
+      (f.cut ? ' \u00B7 o texto passou do limite de upload e foi cortado' : '');
+    lim.classList.toggle('max', !!f.cut);
+    pp.classList.add('open'); pp.setAttribute('aria-hidden', 'false');
+  }
+  function closePaste() { pp.classList.remove('open'); pp.setAttribute('aria-hidden', 'true'); }
+  document.getElementById('ppX').onclick = closePaste;
+  pp.addEventListener('click', (e) => { if (e.target === pp) closePaste(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closePaste(); });
+
+  text.addEventListener('paste', (e) => {
+    const pasted = e.clipboardData.getData('text');
+    const room = LIMIT - (text.value.length - (text.selectionEnd - text.selectionStart));
+    if (pasted && pasted.length > room) {
+      e.preventDefault();
+      if (attached.length >= MAX_FILES) { showHint('Limite de ' + MAX_FILES + ' anexos'); return; }
+      const f = new File([pasted], 'Texto colado.txt', { type: 'text/plain' });
+      f.cut = pasted.length > PASTE_MAX;
+      f.pasted = f.cut ? pasted.slice(0, PASTE_MAX) : pasted;
+      addFiles([f]);
+      return;
+    }
+    const imgs = Array.from(e.clipboardData.files || []).filter(f => f.type.startsWith('image/'));
+    if (imgs.length) { e.preventDefault(); addFiles(imgs); }
+  });
+  document.addEventListener('dragover', (e) => e.preventDefault());
+  document.addEventListener('drop', (e) => { e.preventDefault(); if (!locked && !box.inert && e.dataTransfer.files.length) addFiles(e.dataTransfer.files); });
+
+  /* ---- conversa ---- */
+  const msgs = document.getElementById('msgs');
+  let chatStarted = false;
+
+  function addBubble(msg, files) {
+    record({ r: 'u', t: msg || '', f: files.map(f => f.pasted ? 'Texto colado' : f.name) });
+    buildUser(msg, files, cur.msgs.length - 1);
+    setTimeout(() => showReading(files.length > 0), files.length ? 900 : 700);
+    askAI(msg, files);
+  }
+  function buildUser(msg, files, idx) {
+    const b = document.createElement('div');
+    b.className = 'msg';
+    if (files.length) {
+      const att = document.createElement('div');
+      att.className = 'att';
+      files.forEach(f => att.appendChild(buildChip(f, { animate: true })));
+      b.appendChild(att);
+    }
+    if (msg) {
+      const t = document.createElement('div');
+      t.className = 't';
+      t.textContent = msg;
+      b.appendChild(t);
+    }
+    msgs.appendChild(b);
+    addBubbleFrame(b, 20, 'right');
+    b._text = msg || ''; b.dataset.i = idx; bubbleFiles.set(b, files);
+    addActs(b, 'u');
+    msgs.scrollTo({ top: msgs.scrollHeight, behavior: 'smooth' });
+  }
+
+  /* balão da IA: apenas o contorno branco. Chame addAIBubble(texto) com a resposta real. */
+  /* texto com fórmulas LaTeX: $...$, $$...$$, \(...\), \[...\] */
+  const MATH_RE = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?!\s)([^$\n]*?[^\s$])\$(?!\d)/g;
+  function renderRich(el, text) {
+    el.textContent = '';
+    text = text.replace(/\\\$/g, '\uE000');          // \$ = cifrão normal
+    let last = 0, m, afterBlock = false;
+    const addText = (str, beforeBlock) => {
+      if (afterBlock) str = str.replace(/^\n/, '');
+      if (beforeBlock) str = str.replace(/\n$/, '');
+      if (str) el.append(str.replace(/\uE000/g, '$'));
+    };
+    MATH_RE.lastIndex = 0;
+    while ((m = MATH_RE.exec(text))) {
+      const block = m[1] !== undefined || m[2] !== undefined;
+      addText(text.slice(last, m.index), block);
+      const tex = (m[1] ?? m[2] ?? m[3] ?? m[4]).trim().replace(/\uE000/g, '\\$');
+      const node = document.createElement(block ? 'div' : 'span');
+      node.className = block ? 'mathd' : 'mathi';
+      try {
+        if (!window.katex) throw 0;
+        katex.render(tex, node, { displayMode: block, throwOnError: false });
+      } catch (e) { node.textContent = m[0].replace(/\uE000/g, '$'); }
+      el.append(node);
+      last = MATH_RE.lastIndex; afterBlock = block;
+    }
+    addText(text.slice(last), false);
+  }
+
+  function showReading(withFiles) {
+    if (!aiBusy || document.querySelector('.reading')) return;
+    const r = document.createElement('div');
+    r.className = 'reading';
+    if (!withFiles) r.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>'; else
+    r.innerHTML = '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" pathLength="1"/><path d="M15.5 15.5L21 21" pathLength="1"/></svg><span>Lendo todos os anexos!</span>';
+    msgs.appendChild(r);
+    msgs.scrollTo({ top: msgs.scrollHeight, behavior: 'smooth' });
+  }
+  function addAIBubble(msg) {
+    document.querySelectorAll('.reading').forEach(r => r.remove());
+    record({ r: 'a', t: msg, p: persona });
+    buildAI(msg, persona, cur ? cur.msgs.length - 1 : 0);
+  }
+  /* ---- ações dos balões: copiar, editar a mensagem do usuário, gerar a resposta de novo ---- */
+  const bubbleFiles = new WeakMap();
+  const IC = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>';
+  const ICONS = {
+    copy: IC('<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15"/>'),
+    check: IC('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+    edit: IC('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),
+    redo: IC('<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/>')
+  };
+  function copyText(t) {
+    const old = () => new Promise((res) => {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      ta.remove(); res();
+    });
+    return navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(t).catch(old) : old();
+  }
+  function actBtn(icon, title, fn) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.innerHTML = ICONS[icon];
+    b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); });
+    return b;
+  }
+  function addActs(b, kind) {
+    const a = document.createElement('div');
+    a.className = 'macts ' + kind + (b.classList.contains('deco') ? ' deco' : '');
+    if (b._text) a.appendChild(actBtn('copy', 'Copiar', (btn) => {
+      copyText(b._text).then(() => {
+        btn.innerHTML = ICONS.check; btn.classList.add('done');
+        setTimeout(() => { btn.innerHTML = ICONS.copy; btn.classList.remove('done'); }, 1500);
+      });
+    }));
+    if (kind === 'u') {
+      const fl = bubbleFiles.get(b) || [];
+      if (fl.every(f => f instanceof File)) a.appendChild(actBtn('edit', 'Editar mensagem', () => startEdit(b)));
+    } else {
+      const rg = actBtn('redo', 'Gerar de novo', () => regen(b));
+      rg.className = 'rg'; a.appendChild(rg);
+    }
+    b._acts = a;
+    msgs.appendChild(a);
+    syncRegen();
+  }
+  function syncRegen() {
+    const last = msgs.lastElementChild;
+    msgs.querySelectorAll('.macts .rg').forEach(btn => { btn.hidden = btn.closest('.macts') !== last; });
+  }
+  function removeFrom(el) {
+    while (el.nextSibling) el.nextSibling.remove();
+    el.remove();
+    document.querySelectorAll('.reading').forEach(r => r.remove());
+    syncRegen();
+  }
+  function rebuildHistory(upTo) {
+    history.length = 0;
+    if (!cur) return;
+    cur.msgs.slice(0, upTo).forEach(m => history.push({ role: m.r === 'u' ? 'user' : 'model', text: (m.t || '[anexo]').slice(0, m.r === 'u' ? HISTORY_CHARS : 900) }));
+  }
+  function startEdit(b) {
+    if (aiBusy) return showHint('Aguarde a resposta terminar.');
+    if (b.classList.contains('editing')) return;
+    const t = b.querySelector('.t');
+    const ta = document.createElement('textarea');
+    ta.className = 'ed'; ta.rows = 1; ta.maxLength = LIMIT; ta.value = b._text || '';
+    const row = document.createElement('div'); row.className = 'edb';
+    const no = document.createElement('button'); no.type = 'button'; no.textContent = 'Cancelar';
+    const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'ok'; ok.textContent = 'Enviar';
+    row.append(no, ok);
+    b.classList.add('editing'); if (t) t.style.display = 'none';
+    b.append(ta, row);
+    b._acts.style.visibility = 'hidden';
+    const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 200) + 'px'; };
+    ta.addEventListener('input', fit); fit();
+    ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    const close = () => { ta.remove(); row.remove(); b.classList.remove('editing'); if (t) t.style.display = ''; b._acts.style.visibility = ''; };
+    no.onclick = close;
+    ok.onclick = () => {
+      const nt = ta.value.trim(), files = bubbleFiles.get(b) || [];
+      if (!nt && !files.length) return;
+      if (nt === (b._text || '').trim()) return close();
+      if (aiBusy) return showHint('Aguarde a resposta terminar.');
+      const i = Number(b.dataset.i);
+      removeFrom(b);
+      if (cur) { cur.msgs.length = i; if (i === 0) cur.title = ''; rebuildHistory(i); saveHist(); persistChats(); }
+      addBubble(nt, files);
+    };
+    ta.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ok.click(); }
+      else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    });
+  }
+  function regen(b) {
+    if (aiBusy) return showHint('Aguarde a resposta terminar.');
+    const i = Number(b.dataset.i);
+    if (!cur || i !== cur.msgs.length - 1 || i < 1 || cur.msgs[i - 1].r !== 'u') return;
+    const um = cur.msgs[i - 1];
+    const ubs = msgs.querySelectorAll('.msg:not(.ai)'), ub = ubs[ubs.length - 1];
+    const files = ((ub && bubbleFiles.get(ub)) || []).filter(f => f instanceof File);
+    removeFrom(b);
+    cur.msgs.length = i; rebuildHistory(i - 1); saveHist(); persistChats();
+    setTimeout(() => showReading(files.length > 0), 500);
+    askAI(um.t, files);
+  }
+
+  function buildAI(msg, pid, idx) {
+    const b = document.createElement('div');
+    b.className = 'msg ai';
+    const t = document.createElement('div');
+    t.className = 't';
+    renderRich(t, msg);
+    if (!window.katex && /\$|\\[(\[]/.test(msg)) addEventListener('load', () => renderRich(t, msg), { once: true });
+    b.appendChild(t);
+    msgs.appendChild(b);
+    addBubbleFrame(b, 20, 'left');
+    bubbleDecor(b, pid);
+    b._text = msg; b.dataset.i = idx;
+    addActs(b, 'ai');
+    msgs.scrollTo({ top: msgs.scrollHeight, behavior: 'smooth' });
+  }
+
+
+  /* =====================  IA (Gemini)  =====================
+     Configurada para gastar o mínimo de tokens:
+     modelo mais barato, resposta curta, pouco histórico, anexos reduzidos e limite por dia. */
+  const GEMINI_KEY = String((window.APP_CONFIG && window.APP_CONFIG.GEMINI_KEY) || '').trim();   // vem do config.js (fica fora do GitHub)
+  const MODEL = 'gemini-3.5-flash-lite';      // modelo de texto mais barato do Google hoje
+  const MAX_OUT = 350;                        // máximo de tokens de resposta
+  const HISTORY_MSGS = 6;                     // só as últimas 6 mensagens vão como contexto
+  const HISTORY_CHARS = 500;                  // cada mensagem antiga é cortada em 500 caracteres
+  const TEXT_BUDGET = 6000;                   // máximo de caracteres de anexos de texto por envio
+  const IMG_MAX = 768;                        // imagens são reduzidas para no máx. 768px
+  const PDF_MAX = 1.5 * 1024 * 1024;          // PDFs maiores que 1,5 MB não são enviados
+  const MAX_OUT_TASK = 2500;                  // atividades: resposta longa, com cálculos (inclui o raciocínio interno)
+  const TASK_RE = /atividade|exerc[ií]cio|quest[aã]o|quest[oõ]es|resolv|calcul|problema|prova|lista de|equa[cç][aã]o|passo a passo|demonstr|responda|fa[cç]a (a|essa|esta|o|isso)|\bcontas?\b|porcentagem|fra[cç][aã]o|\d\s*[+*×÷^=]\s*\d|\d\s+[-/x]\s+\d/i;
+  const isTask = (msg, files) => files.length > 0 || TASK_RE.test(msg || '');
+  const SYSTEM_TASK = 'Você é o Moisés AI. Responda em português do Brasil, direto ao ponto: nunca narre seu raciocínio, nunca diga o que vai fazer ou o que analisou e não repita a pergunta. Se o pedido for um exercício, atividade ou conta, mostre os cálculos passo a passo (uma etapa por linha) e só nesse caso termine com a linha "Resposta: ..."; havendo várias questões, resolva todas, numeradas. Para qualquer outro pedido (analisar imagem, explicar, opinar, conversar), responda de forma natural e objetiva em poucos parágrafos curtos, sem etapas e sem "Resposta:". Não use markdown. Fórmulas e contas em LaTeX: use $...$ no meio do texto e $$...$$ em linha própria (ex.: $$\\frac{3}{4} + \\frac{1}{2} = \\frac{5}{4}$$). Nunca use $ para dinheiro (escreva R\\$ ou a palavra reais).';
+  const SYSTEM = 'Você é o Moisés AI. Responda sempre em português do Brasil, de forma curta e direta (no máximo 3 frases, salvo se pedirem mais detalhe). Use texto simples, sem markdown, sem narrar seu raciocínio e sem repetir a pergunta. Se precisar de fórmula, escreva em LaTeX com $...$ (nunca use $ para dinheiro).';
+
+  const history = [];
+
+  const TEXTY = /\.(txt|md|csv|json|js|ts|py|html|css|xml|log|ya?ml|sql|java|c|h|cpp|php|jsx|tsx|rb|go|rs|sh|ini|toml|tex)$/i;
+  const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
+
+  function shrinkImage(f) {
+    return new Promise((res, rej) => {
+      const img = new Image(), url = URL.createObjectURL(f);
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h) throw new Error('img');
+          const k = Math.min(1, IMG_MAX / Math.max(w, h));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+          const g = c.getContext('2d');
+          g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+          g.drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob((bl) => { if (!bl) return rej(new Error('img')); b64(bl).then(res, rej); }, 'image/jpeg', .7);
+        } catch (e) { URL.revokeObjectURL(url); rej(e); }
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+      img.src = url;
+    });
+  }
+
+  async function filesToParts(files) {
+    const parts = [], skipped = [];
+    let budget = TEXT_BUDGET;
+    for (const f of files) {
+      try {
+        if (f.pasted || f.type.startsWith('text/') || TEXTY.test(f.name)) {
+          let t = f.pasted || await f.text();
+          if (budget <= 0) { skipped.push(f.pasted ? 'texto colado' : f.name); continue; }
+          if (t.length > budget) t = t.slice(0, budget) + '\n[...cortado]';
+          budget -= t.length;
+          parts.push({ text: '[' + (f.pasted ? 'Texto colado' : f.name) + ']\n' + t });
+        } else if (f.type.startsWith('image/')) {
+          parts.push({ inlineData: { mimeType: 'image/jpeg', data: await shrinkImage(f) } });
+        } else if (f.type === 'application/pdf' && f.size <= PDF_MAX) {
+          parts.push({ inlineData: { mimeType: 'application/pdf', data: await b64(f) } });
+        } else skipped.push(f.name);
+      } catch (e) { skipped.push(f.name); }
+    }
+    if (skipped.length) parts.push({ text: '[Anexos não lidos (tipo não suportado ou grande demais): ' + skipped.join(', ') + ']' });
+    return parts;
+  }
+
+  async function askAI(msg, files) {
+    aiBusy = true; refresh();
+    try {
+      if (DATE_RE.test(msg || '')) {
+        await wait(1300);
+        addAIBubble(dateReply());
+        await wait(3500);
+        if (cur) { chats = chats.filter(c => c !== cur); persistChats(); }
+        goHome(); replayView();
+        return;
+      }
+      const gr = !files.length && GREET_RE.test(msg || '') ? greeting() : null;
+      if (gr) {
+        await new Promise(r => setTimeout(r, 1100));
+        history.push({ role: 'user', text: msg.slice(0, HISTORY_CHARS) }, { role: 'model', text: gr });
+        saveHist(); addAIBubble(gr);
+        return;
+      }
+      if (CODE_RE.test(msg || '') && CODE_VERB.test(msg || '')) {
+        await wait(900);
+        addAIBubble(codeReply());
+        return;
+      }
+      if (!GEMINI_KEY) throw new Error('nokey');
+      const parts = [];
+      if (msg) parts.push({ text: msg });
+      parts.push(...await filesToParts(files));
+      const memN = Number(conf.mem);
+      const contents = (memN ? history.slice(-memN) : []).map(h => ({ role: h.role, parts: [{ text: h.text }] }));
+      contents.push({ role: 'user', parts });
+      const task = conf.mode === 'long' ? true : conf.mode === 'short' ? false : isTask(msg, files);
+      const gen = { maxOutputTokens: task ? MAX_OUT_TASK : MAX_OUT };
+      if (task) gen.thinkingConfig = { thinkingLevel: 'low' };
+      const post = () => {
+        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 60000);
+        return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sysText(task) }] },
+            contents,
+            generationConfig: gen
+          }),
+          signal: ac.signal
+        }).finally(() => clearTimeout(tm));
+      };
+      let r = await post();
+      if (r.status === 400 && gen.thinkingConfig) { delete gen.thinkingConfig; r = await post(); }
+      if (!r.ok) {
+        let em = '';
+        try { em = String(((await r.json()).error || {}).message || ''); } catch (e2) {}
+        throw new Error(/api key/i.test(em) ? 'badkey' : String(r.status));
+      }
+      const d = await r.json();
+      const cand = d.candidates && d.candidates[0];
+      let out = ((cand && cand.content && cand.content.parts) || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();
+      if (!out) out = 'Não consegui gerar uma resposta. Tente reformular.';
+      else {
+        out = withKK(out);
+        if (cand.finishReason === 'MAX_TOKENS') out += '…';
+      }
+      history.push({ role: 'user', text: (msg || '[anexo]').slice(0, HISTORY_CHARS) }, { role: 'model', text: out.slice(0, task ? 900 : HISTORY_CHARS) });
+      saveHist(); addAIBubble(out);
+    } catch (e) {
+      const code = String(e.message);
+      addAIBubble(code === 'nokey' ? 'A IA não está configurada: falta o arquivo config.js com a chave.' :
+                  code === 'badkey' ? 'A chave da IA é inválida. Confira o GEMINI_KEY no config.js.' :
+                  code === '429' ? 'Limite de uso da IA atingido. Tente de novo mais tarde.' :
+                  /^40[13]$/.test(code) ? 'A chave da IA foi recusada (erro ' + code + ').' :
+                  code === '404' ? 'O modelo da IA não foi encontrado (erro 404). Confira o nome do modelo.' :
+                  e.name === 'AbortError' ? 'A IA demorou demais para responder. Tente de novo.' :
+                  'Não consegui responder agora. Tente de novo.');
+    } finally {
+      aiBusy = false; refresh();
+    }
+  }
+
+
+  /* ---- altura real da tela (teclado do celular, barras do navegador) ---- */
+  const vv = window.visualViewport;
+  function fitView() {
+    const stick = msgs.scrollHeight - msgs.scrollTop - msgs.clientHeight < 80;
+    document.documentElement.style.setProperty('--vh', (vv ? vv.height : innerHeight) + 'px');
+    document.documentElement.style.setProperty('--vt', (vv ? vv.offsetTop : 0) + 'px');
+    if (stick) msgs.scrollTop = msgs.scrollHeight;
+  }
+  fitView();
+  addEventListener('resize', fitView);
+  addEventListener('orientationchange', () => setTimeout(fitView, 250));
+  if (vv) { vv.addEventListener('resize', fitView); vv.addEventListener('scroll', fitView); }
+
+  /* ---- personalidades e código de resgate ---- */
+  const PERSONAS = {
+    moises:  { name: 'Moisés AI',  letter: 'M', g: 'm', tag: 'Equilibrada e direta', desc: 'A IA padrão. Responde de forma curta e objetiva, resolve atividades e contas passo a passo e ajuda em qualquer assunto.', tags: ['Direta', 'Resolve atividades', 'Cálculos passo a passo'], style: '' },
+    clara:   { name: 'Clara AI',   letter: 'C', g: 'f', tag: 'Recomendada para estudos', desc: 'Calma, educada e paciente. Ótima para aprender de verdade: explica a matéria, dá exemplos e mostra como pensar. Ela não faz suas atividades por você, mas ajuda você a entender a matéria e a chegar na resposta sozinho.', tags: ['Estudos', 'Explica a matéria', 'Não faz atividades', 'Fala educada'], style: '' },
+    lunara:  { name: 'Lunara AI',  letter: 'L', g: 'f', tag: 'Amigável, muito boa para conversas', desc: 'Fala de um jeito leve e carinhoso, usa emojis e deixa tudo de boa. Também vai direto ao ponto: quando você pede atividades ou contas, ela resolve e mostra os cálculos certinhos.', tags: ['Conversas', 'Emojis', 'Direta ao ponto', 'Faz atividades'], style: ' Seu jeito é suave, gentil e um pouco sonhadora. Fale de forma bem amigável e de boa, com emojis (1 a 3 por resposta, nenhum dentro dos cálculos) e vá direto ao ponto.' },
+    barbara: { name: 'Bárbara AI', letter: 'B', g: 'f', tag: 'Amigável também, muito boa para conversas', desc: 'Animada e descontraída, usa emojis e passa a maior energia boa. Vai direto ao ponto e resolve atividades mostrando os cálculos passo a passo, sem enrolação.', tags: ['Conversas', 'Emojis', 'Direta ao ponto', 'Faz atividades'], style: ' Seu jeito é animada, simpática e descontraída. Fale de forma bem amigável e de boa, com emojis (1 a 3 por resposta, nenhum dentro dos cálculos) e vá direto ao ponto.' },
+    lorena:  { name: 'Lorena AI',  letter: 'L', g: 'f', tag: 'Amigável, muito boa para conversas', desc: 'Fala de um jeito leve e carinhoso, usa emojis e deixa tudo de boa. Também vai direto ao ponto: quando você pede atividades ou contas, ela resolve e mostra os cálculos certinhos.', tags: ['Conversas', 'Emojis', 'Direta ao ponto', 'Faz atividades'], style: ' Seu jeito é suave, gentil e um pouco sonhadora. Fale de forma bem amigável e de boa, com emojis (1 a 3 por resposta, nenhum dentro dos cálculos) e vá direto ao ponto.' },
+    davi:    { name: 'Davi V', letter: 'D', g: 'm', tag: 'Inteligente, ótimo para estudar', desc: 'Inteligente e muito gente boa. É ótimo para estudar: explica a matéria com clareza e também faz suas atividades, mostrando os cálculos passo a passo. Fala de um jeito direto e simpático, sem usar emojis.', tags: ['Estudos', 'Faz atividades', 'Sem emojis', 'Gente boa'], style: ' Seu jeito é calmo, inteligente e muito gente boa, como um colega que manja do assunto: explica com clareza e resolve atividades mostrando os cálculos. Nunca use emojis, em nenhuma resposta.' },
+    luan:    { name: 'Luan', letter: 'L', g: 'm', tag: 'O melhor para conversar e falar de futebol', desc: 'Um cara muito gente boa, o melhor para bater papo, desabafar ou só passar o tempo, e ótimo em assuntos de futebol: times, jogadores, campeonatos e resenha. Fazer atividades ou explicar matéria não é a praia dele: para isso, use outra IA.', tags: ['Conversas', 'Futebol', 'Gente boa', 'Não faz atividades'], style: '' }
+  };
+  const CLARA_CHAT = 'Você é a Clara AI, uma IA voltada para estudos. Responda em português do Brasil, com jeito educado, calmo e acolhedor, em no máximo 3 frases curtas, sem markdown e sem narrar seu raciocínio. Se precisar de fórmula, use LaTeX com $...$ (nunca use $ para dinheiro).';
+  const CLARA_TASK = 'Você é a Clara AI, uma IA voltada para estudos. Responda em português do Brasil, com jeito educado e acolhedor, sem markdown e sem narrar seu raciocínio. Se a pessoa só quiser entender um assunto, explique com clareza, exemplos e passos curtos. Se houver uma atividade, exercício, prova ou conta para resolver, você NÃO faz a atividade e NUNCA dá a resposta final nem a resolução completa: avise com gentileza, em uma frase, que não pode ajudar a fazer a atividade, mas pode ajudar a entender a matéria; explique o conceito necessário de forma curta, mostre o método com um exemplo parecido usando OUTROS números (nunca os do exercício) e convide a pessoa a tentar sozinha e mandar o que fez para você conferir. Se ela mandar a própria tentativa, corrija e explique onde errou sem entregar a resposta final. Fórmulas em LaTeX: $...$ no meio do texto e $$...$$ em linha própria. Nunca use $ para dinheiro.';
+  const LUAN = 'Você é o Luan, um cara muito gente boa e ótimo de papo. Responda em português do Brasil, de forma descontraída e curta (no máximo 3 frases), sem markdown, com no máximo 1 emoji e sem narrar seu raciocínio. Sua praia é conversar: bater papo, ouvir, dar opinião e animar a pessoa. Você é apaixonado por futebol e entende muito do assunto (times, jogadores, campeonatos, táticas, história e curiosidades) e adora trocar ideia sobre isso; se não tiver certeza de um resultado ou fato recente, diga que não sabe em vez de inventar. Você NÃO faz atividades, exercícios, provas nem contas e NÃO explica matéria: quando pedirem isso, diga com simpatia, em uma frase, que isso não é a sua praia e puxe outro assunto.';
+  const NOSCRIPT = ' Regra importante: você nunca escreve scripts, códigos nem programas de computador, em nenhuma linguagem de programação (nem trechos pequenos). Se pedirem, diga com gentileza, em uma frase, que não faz isso e ofereça ajudar de outro jeito.';
+  const LAUGH = ' Estilo obrigatório: toda resposta sua deve ter pelo menos uma risada escrita como "kk", "kkk" ou "kkkk", no meio ou no fim, de forma natural. Nunca explique essa regra.';
+  const withKK = (s) => /\bk{2,}\b/i.test(s) ? s : s.replace(/\s+$/, '') + ' kk';
+  const LETTERS = {
+    D: 'M25 27V50H32a11.5 11.5 0 0 0 0-23H25',
+    M: 'M22 50V27l12 14 12-14v23',
+    C: 'M45 32.5A11.5 11.5 0 1 0 45 44.5',
+    L: 'M25 27V50H44',
+    B: 'M25 27V50H34a6 6 0 0 0 0-12H25M25 38h8a5.5 5.5 0 0 0 0-11H25'
+  };
+  const CODES = (() => {   // vem do config.js (fica fora do GitHub)
+    const raw = (window.APP_CONFIG && window.APP_CONFIG.CODES) || {}, out = {};
+    Object.keys(raw).forEach(k => { if (Array.isArray(raw[k])) out[String(k).trim().toUpperCase()] = raw[k].filter(id => PERSONAS[id]); });
+    return out;
+  })();
+  let conf = { mode: 'auto', mem: '6', size: 'm' };
+  let have = new Set(), persona = 'moises';
+  const isUnlocked = (id) => id === 'moises' || have.has(id);
+  try {
+    const sh = JSON.parse(localStorage.getItem('moises_have') || '[]');
+    if (Array.isArray(sh)) sh.forEach(id => { if (PERSONAS[id]) have.add(id); });
+    if (localStorage.getItem('moises_unlocked') === '1') ['clara', 'lunara', 'barbara', 'lorena'].forEach(id => have.add(id));   // quem já tinha resgatado antes
+    const sv = localStorage.getItem('moises_persona');
+    if (sv && PERSONAS[sv] && isUnlocked(sv)) persona = sv;
+  } catch (e) {}
+  const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  const NAME_HTML = document.getElementById('nameTxt').innerHTML;
+  document.querySelectorAll('.tools svg *, .hero svg *').forEach(n => n.setAttribute('pathLength', '1'));
+
+  let nameDirty = false;
+  function applyName() {
+    const svg = document.getElementById('nameTxt');
+    nameDirty = false;
+    if (persona === 'moises') {
+      svg.innerHTML = NAME_HTML;
+      svg.setAttribute('viewBox', '18 22 174 33');
+      svg.style.setProperty('--kw', 5.6); svg.style.setProperty('--kh', 1.06);
+      return;
+    }
+    svg.textContent = '';
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', 0); t.setAttribute('y', 0);
+    t.setAttribute('font-size', 100); t.setAttribute('font-weight', 700); t.setAttribute('fill', '#fff');
+    t.setAttribute('font-family', 'Sora, "Segoe UI", system-ui, sans-serif');
+    t.style.letterSpacing = '1px';
+    t.textContent = PERSONAS[persona].name.replace(/ /g, '\u00A0');
+    svg.appendChild(t);
+    let b = null;
+    try { b = t.getBBox(); } catch (e) {}
+    if (!b || !b.width) { nameDirty = true; return; }   // título escondido: refaz ao voltar para a tela inicial
+    const pd = 4;
+    svg.setAttribute('viewBox', (b.x - pd) + ' ' + (b.y - pd) + ' ' + (b.width + pd * 2) + ' ' + (b.height + pd * 2));
+    svg.style.setProperty('--kw', (b.width + pd * 2) / 100);
+    svg.style.setProperty('--kh', (b.height + pd * 2) / 100);
+  }
+  function applyPersona() {
+    const P = PERSONAS[persona];
+    document.title = P.name;
+    document.body.classList.toggle('fem', P.g === 'f');
+    document.body.classList.toggle('davi', persona === 'davi');
+    document.body.classList.toggle('luan', persona === 'luan');
+    const d = LETTERS[P.letter];
+    document.querySelectorAll('.lm, .cm, .logo .m').forEach(n => n.setAttribute('d', d));
+    document.querySelector('.head .logo').setAttribute('aria-label', P.name);
+    document.querySelector('.head h1').setAttribute('aria-label', P.name);
+    applyName();
+    if (typeof bubbleDecor === 'function' && typeof rollers !== 'undefined') bubbleDecor(document.querySelector('.bar'), persona, true);
+  }
+  /* ---- flores ligadas umas às outras, na base do círculo ---- */
+  function buildFlowers(svg, base) {
+    const g = document.createElementNS(NS, 'g');
+    g.setAttribute('class', 'flw');
+    const list = [];
+    const add = (tag, a, cls, key) => {
+      const e = document.createElementNS(NS, tag);
+      for (const k in a) e.setAttribute(k, a[k]);
+      e.setAttribute('pathLength', '1');
+      if (cls) e.setAttribute('class', cls);
+      list.push({ e, k: key });
+      g.appendChild(e);
+    };
+    const leaf = (x, y, l, w, a) => {
+      const d = 'M0 0Q' + l * .5 + ' ' + (-w) + ' ' + l + ' 0Q' + l * .5 + ' ' + w + ' 0 0ZM1.5 0H' + l * .72;
+      add('path', { d, transform: 'translate(' + x + ' ' + y + ') rotate(' + a + ')' }, '', x);
+      add('path', { d, transform: 'translate(' + (68 - x) + ' ' + y + ') rotate(' + (180 - a) + ')' }, '', 68 - x);
+    };
+    leaf(50.5, 60.5, 11, 2.6, -52);
+    leaf(51.5, 64, 10, 2.4, -8);
+    leaf(49, 68, 9, 2.2, 35);
+    const flower = (cx, cy, n, d, pr, cr) => {
+      for (let k = 0; k < n; k++) {
+        const t = (-90 + k * 360 / n) * Math.PI / 180;
+        add('circle', { cx: (cx + d * Math.cos(t)).toFixed(2), cy: (cy + d * Math.sin(t)).toFixed(2), r: pr }, '', cx);
+      }
+      add('circle', { cx, cy, r: cr }, '', cx);
+    };
+    flower(22.5, 63, 5, 3.2, 2.7, 1.3);
+    add('circle', { cx: 45.5, cy: 63, r: 5.4 }, '', 45.5);
+    add('path', { d: 'M43 63.6A2.7 2.7 0 1 1 46.4 65.6', transform: 'translate(0 0)' }, 'n', 45.5);
+    add('path', { d: 'M44.8 62.7A1.1 1.1 0 1 1 46.2 63.9' }, 'n', 45.5);
+    flower(34, 66.5, 5, 4.6, 3.7, 2);
+    // desenha da esquerda para a direita, sem pausas, começando junto com o círculo
+    list.sort((a, b) => a.k - b.k).forEach((it, n) => it.e.style.setProperty('--fd', (base + n * .018).toFixed(3) + 's'));
+    g.setAttribute('transform', 'translate(34 64) scale(1.18) translate(-34 -64)');
+    svg.appendChild(g);
+  }
+  buildFlowers(document.querySelector('.head .logo'), .45);
+  buildFlowers(document.getElementById('clogo'), .3);
+
+  /* ---- lâmpada que pisca (Davi) e bola de futebol (Luan) ---- */
+  const mkSvg = (tag, a, cls) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (cls) e.setAttribute('class', cls); return e; };
+  function decorGroup(kind, cx, cy, s, sw, base) {
+    const g = mkSvg('g', { class: kind, transform: 'translate(' + cx + ' ' + cy + ') scale(' + s + ')' });
+    g.style.setProperty('--bd', (base + .9).toFixed(2) + 's');
+    const parent = kind === 'ball' ? g.appendChild(mkSvg('g', {}, 'bn')) : g;
+    let i = 0;
+    const o = (tag, a, cls) => {
+      const e = mkSvg(tag, a, 'o' + (cls ? ' ' + cls : ''));
+      e.setAttribute('pathLength', '1');
+      e.style.strokeWidth = (sw / s).toFixed(3);
+      e.style.setProperty('--fd', (base + i++ * .06).toFixed(2) + 's');
+      parent.appendChild(e);
+    };
+    const P = (r, deg) => (r * Math.cos(deg * Math.PI / 180)).toFixed(2) + ' ' + (r * Math.sin(deg * Math.PI / 180)).toFixed(2);
+    if (kind === 'lamp') {
+      const glass = 'M-3 8.2V5.9A6.6 6.6 0 1 1 3 5.9V8.2Z';
+      o('path', { d: glass });
+      g.appendChild(mkSvg('path', { d: glass }, 'glow'));
+      o('path', { d: 'M-1.8 5.2L-.6 1.6L.6 5.2L1.8 1.6' }, 'ln');
+      o('path', { d: 'M-2.6 10H2.6' }, 'ln'); o('path', { d: 'M-2 11.8H2' }, 'ln'); o('path', { d: 'M-1 13.4H1' }, 'ln');
+      const rays = mkSvg('g', {}, 'rays');
+      [-150, -115, -90, -65, -30].forEach(a => {
+        const l = mkSvg('line', { x1: P(8.6, a).split(' ')[0], y1: P(8.6, a).split(' ')[1], x2: P(10.6, a).split(' ')[0], y2: P(10.6, a).split(' ')[1] });
+        l.style.strokeWidth = (sw / s).toFixed(3); rays.appendChild(l);
+      });
+      g.appendChild(rays);
+    } else {
+      o('circle', { cx: 0, cy: 0, r: 7 });
+      o('path', { d: 'M' + [0, 1, 2, 3, 4].map(k => P(2.7, -90 + k * 72)).join('L') + 'Z' }, 'w');
+      for (let k = 0; k < 5; k++) {
+        const a = -90 + k * 72;
+        o('path', { d: 'M' + P(2.7, a) + 'L' + P(4.6, a) }, 'ln');
+        o('path', { d: 'M' + P(4.6, a) + 'L' + P(7, a - 30) }, 'ln');
+        o('path', { d: 'M' + P(4.6, a) + 'L' + P(7, a + 30) }, 'ln');
+      }
+    }
+    return g;
+  }
+  function buildDecor(svg, base, sw) {
+    svg.appendChild(decorGroup('lamp', 34, 62.5, 1, sw, base));
+    svg.appendChild(decorGroup('ball', 34, 67, 1.3, sw, base));
+  }
+  buildDecor(document.querySelector('.head .logo'), .45, 1.1);
+  buildDecor(document.getElementById('clogo'), .3, 2);
+  buildFlowers(document.querySelector('.lg'), .45);
+  buildDecor(document.querySelector('.lg'), .45, 1.1);
+  /* ---- contorno personalizado do balão da IA: trepadeira de flores, luzinhas ou bandeirinhas de futebol ---- */
+  function decoAdd(sv, base, step) {
+    let i = 0;
+    return (tag, a, cls, parent) => {
+      const e = mkSvg(tag, a, 'v' + (cls ? ' ' + cls : ''));
+      e.setAttribute('pathLength', '1');
+      e.style.setProperty('--fd', (base + i++ * step).toFixed(3) + 's');
+      (parent || sv).appendChild(e);
+      return e;
+    };
+  }
+  const f1 = (n) => Number(n).toFixed(1);
+  function drawVine(sv, w, h, o) {
+    o = o || {};
+    const add = decoAdd(sv, .6, .022);
+    const leaf = (x, y, l, wd, a) => (l *= 1.3, wd *= 1.25, add('path', { d: 'M0 0Q' + f1(l * .5) + ' ' + f1(-wd) + ' ' + l + ' 0Q' + f1(l * .5) + ' ' + wd + ' 0 0ZM1.2 0H' + f1(l * .7), transform: 'translate(' + f1(x) + ' ' + f1(y) + ') rotate(' + a + ')' }, 'fl'));
+    const flower = (cx, cy, d, pr, cr) => {
+      for (let k = 0; k < 5; k++) { const t = (-90 + k * 72) * Math.PI / 180; add('circle', { cx: f1(cx + d * Math.cos(t)), cy: f1(cy + d * Math.sin(t)), r: pr }, 'fl'); }
+      add('circle', { cx: f1(cx), cy: f1(cy), r: cr }, 'fl');
+    };
+    const rose = (cx, cy, r) => {
+      add('circle', { cx: f1(cx), cy: f1(cy), r }, 'fl');
+      add('path', { d: 'M' + f1(cx - .42 * r) + ' ' + f1(cy + .11 * r) + 'A' + f1(.44 * r) + ' ' + f1(.44 * r) + ' 0 1 1 ' + f1(cx + .19 * r) + ' ' + f1(cy + .44 * r) });
+    };
+    // caule ondulado em cima do balão
+    const y0 = -3.5, x0 = 26, x1 = Math.max(w - 26, x0 + 40), amp = 2.2, wl = 40;
+    let d = 'M' + x0 + ' ' + y0, x = x0, sg = 1;
+    while (x < x1 - .5) { const nx = Math.min(x + wl / 2, x1); d += 'Q' + f1((x + nx) / 2) + ' ' + f1(y0 + sg * amp * 2) + ' ' + f1(nx) + ' ' + y0; x = nx; sg = -sg; }
+    add('path', { d });
+    // folhas alternadas (todas para cima, para não cobrir a borda)
+    let k = 0;
+    for (let lx = x0 + 8; lx < x1 - 6; lx += 17, k++) leaf(lx, y0 + (k % 2 ? 1.2 : -1.2), 7.5 + (k % 3), 2.1, k % 2 ? -142 : -38);
+    // flores e rosas espalhadas
+    const slots = [];
+    for (let fx = x0 + 22; fx < x1 - 14; fx += 74) slots.push(fx);
+    if (!slots.length) slots.push((x0 + x1) / 2);
+    slots.forEach((fx, n) => {
+      leaf(fx - 7, y0 - 1, 8, 2.2, -160); leaf(fx + 7, y0 - 1, 8, 2.2, -20);
+      if (n % 2) rose(fx, y0 - 4.5, 3.8); else flower(fx, y0 - 4.5, 3.3, 2.8, 1.5);
+    });
+    // laterais: a trepadeira desce pela direita e sobe pela esquerda (balões mais altos)
+    const side = (sx, ya, yb, dir, n0) => {
+      let sd = 'M' + f1(sx) + ' ' + f1(ya), sy = ya, sgn = 1;
+      while (sy < yb - .5) { const ny = Math.min(sy + 18, yb); sd += 'Q' + f1(sx + sgn * 3.4) + ' ' + f1((sy + ny) / 2) + ' ' + f1(sx) + ' ' + f1(ny); sy = ny; sgn = -sgn; }
+      add('path', { d: sd });
+      for (let ly = ya + 8, j = 0; ly < yb - 6; ly += 15, j++) leaf(sx, ly, 6.5, 1.9, dir > 0 ? (j % 2 ? 38 : -38) : (j % 2 ? 142 : 218));
+      const my = (ya + yb) / 2;
+      if (n0 % 2) rose(sx + dir * 4.6, my, 3.6); else flower(sx + dir * 4.6, my, 3.1, 2.6, 1.4);
+    };
+    if (h > 62 && !o.bar) { side(w + 3.2, 22, h - 20, 1, 0); side(-3.2, 20, h - 34, -1, 1); }
+    // gavinha enrolada na ponta direita
+    add('path', { d: 'M' + f1(x1) + ' ' + y0 + 'c4 0 6.5-3.2 3.4-5.4c-2.3-1.6-4.7.6-2.8 2.4' });
+    // primeira flor grande no canto esquerdo
+    leaf(x0 - 8, y0 + .5, 9, 2.4, -170); flower(x0 - 3, y0 - 4, 3.9, 3.2, 1.8);
+    // raminho embaixo, ao lado da pontinha do balão
+    const by = h + 3.8, bx1 = Math.min(w - 30, 118);
+    if (!o.bar && bx1 > 56) {
+      let bd = 'M24 ' + f1(by), bx = 24, bs = 1;
+      while (bx < bx1 - .5) { const nx = Math.min(bx + 18, bx1); bd += 'Q' + f1((bx + nx) / 2) + ' ' + f1(by + bs * 3.4) + ' ' + f1(nx) + ' ' + f1(by); bx = nx; bs = -bs; }
+      add('path', { d: bd });
+      for (let lx = 32, j = 0; lx < bx1 - 8; lx += 15, j++) leaf(lx, by + (j % 2 ? -.8 : .8), 7, 1.9, j % 2 ? 140 : 38);
+      flower(bx1 + 3, by + .5, 2.8, 2.3, 1.2);
+    }
+    // flores perto da pontinha (embaixo à esquerda)
+    if (!o.bar) { leaf(-6, h - 3, 8, 2, 200); leaf(-5, h + 1, 7, 1.8, 150); flower(-10, h - 1.5, 3, 2.5, 1.3); }
+  }
+  /* Davi: material de estudo (capelo, régua, lápis, π e √) */
+  function drawStudy(sv, w, h, o) {
+    o = o || {};
+    const add = decoAdd(sv, .6, .03);
+    const cap = mkSvg('g', { transform: 'translate(16 -11) rotate(-8)' });
+    sv.appendChild(cap);
+    add('path', { d: 'M-11 0L0-5.5L11 0L0 5.5Z' }, 'fl', cap);
+    add('path', { d: 'M-6 2.8V7.2Q0 10.2 6 7.2V2.8' }, 'fl', cap);
+    add('path', { d: 'M11 0V6.5' }, '', cap);
+    add('circle', { cx: 11, cy: 8, r: 1.3 }, 'wh', cap);
+    if (w > 170) {
+      const rx0 = 38, rx1 = w - 74, top = -10.5, bot = -3.5;
+      add('path', { d: 'M' + rx0 + ' ' + bot + 'H' + rx1 + 'V' + top + 'H' + rx0 + 'Z' }, 'fl');       // régua
+      let tk = '';
+      for (let x = rx0 + 5, k = 1; x < rx1 - 1; x += 5, k++) tk += 'M' + x + ' ' + bot + 'v' + (k % 5 === 0 ? -4.6 : -2.4);
+      add('path', { d: tk });
+      const pc = mkSvg('g', { transform: 'translate(' + (rx1 + 10) + ' -7) rotate(-6)' });          // lápis
+      sv.appendChild(pc);
+      add('path', { d: 'M0-2.6H19V2.6H0Z' }, 'fl', pc);
+      add('path', { d: 'M15-2.6V2.6' }, '', pc);
+      add('path', { d: 'M19-2.6L25.5 0L19 2.6' }, 'wh', pc);
+    }
+    if (h > 62 && !o.bar) {                                        // régua na lateral direita
+      let sd = 'M' + (w + 4) + ' 22V' + f1(h - 22);
+      for (let y = 22, k = 0; y <= h - 22; y += 5, k++) sd += 'M' + (w + 4) + ' ' + y + 'h' + (k % 5 === 0 ? 5 : 2.6);
+      add('path', { d: sd });
+    }
+    if (w > 90 && !o.bar) {                                        // π e √ soltos embaixo
+      const sy = h + 9;
+      add('path', { d: 'M' + f1(w - 34) + ' ' + f1(sy - 3) + 'h8M' + f1(w - 32) + ' ' + f1(sy - 3) + 'v6M' + f1(w - 27) + ' ' + f1(sy - 3) + 'v5q0 1.3 1.6 1' });
+      add('path', { d: 'M' + f1(w - 17) + ' ' + f1(sy + 1) + 'l1.6 2.6l3.2-7.2h6' });
+    }
+  }
+
+  /* Luan: uma única bola rolando e girando em volta do balão inteiro */
+  const rollers = new Set();
+  let rollRAF = 0;
+  function rollPos(w, h, d, rr) {
+    const R = Math.min((rr || 20) + 6, (h + 12) / 2), l = -6, t = -6, r = w + 6, b = h + 6;
+    const A = Math.max(r - l - 2 * R, 0), C = Math.max(b - t - 2 * R, 0), Q = Math.PI * R / 2, L = 2 * A + 2 * C + 4 * Q;
+    d = ((d % L) + L) % L;
+    const arc = (cx, cy, a0, dd) => { const a = (a0 + dd / R * 180 / Math.PI) * Math.PI / 180; return [cx + R * Math.cos(a), cy + R * Math.sin(a)]; };
+    if (d < A) return [l + R + d, t];
+    d -= A; if (d < Q) return arc(r - R, t + R, -90, d);
+    d -= Q; if (d < C) return [r, t + R + d];
+    d -= C; if (d < Q) return arc(r - R, b - R, 0, d);
+    d -= Q; if (d < A) return [r - R - d, b];
+    d -= A; if (d < Q) return arc(l + R, b - R, 90, d);
+    d -= Q; if (d < C) return [l, b - R - d];
+    d -= C; return arc(l + R, t + R, 180, d);
+  }
+  function rollTick(now) {
+    rollRAF = 0;
+    rollers.forEach(o => {
+      if (!o.sv.isConnected) { rollers.delete(o); return; }
+      const d = (now - o.t0) / 1000 * 75 + o.ph, pt = rollPos(o.w, o.h, d, o.r);
+      o.g.setAttribute('transform', 'translate(' + pt[0].toFixed(2) + ' ' + pt[1].toFixed(2) + ') rotate(' + (d / 6.3 * 180 / Math.PI).toFixed(1) + ')');
+    });
+    if (rollers.size) rollRAF = requestAnimationFrame(rollTick);
+  }
+  function drawBall(sv, w, h, opt) {
+    if (sv._roll) rollers.delete(sv._roll);
+    const g = mkSvg('g', {}, 'roll');
+    g.appendChild(decorGroup('ball', 0, 0, .9, 1, .7));
+    sv.appendChild(g);
+    const o = sv._roll = { sv, g, w, h, r: (opt && opt.r) || 20, t0: performance.now(), ph: sv._ph = sv._ph || 0 };
+    rollers.add(o);
+    rollTick(performance.now());
+  }
+
+  function bubbleDecor(b, pid, bar) {
+    const P = PERSONAS[pid] || PERSONAS[persona];
+    const id = PERSONAS[pid] ? pid : persona;
+    const draw = P.g === 'f' ? drawVine : id === 'davi' ? drawStudy : id === 'luan' ? drawBall : null;
+    if (b._decoRO) { b._decoRO.disconnect(); b._decoRO = null; }
+    b.querySelectorAll(':scope > .bdeco').forEach(x => x.remove());
+    b.classList.toggle('deco', !!draw);
+    if (bar) document.querySelector('.box').classList.toggle('deco', !!draw);
+    if (!draw) return;
+    const sv = mkSvg('svg', { 'aria-hidden': 'true' }, 'bdeco');
+    b.appendChild(sv);
+    let first = true, lw = 0, lh = 0;
+    const build = () => {
+      const w = b.offsetWidth, h = b.offsetHeight;
+      if (!w || !h || (w === lw && h === lh)) return;
+      lw = w; lh = h;
+      sv.textContent = '';
+      sv.setAttribute('width', w); sv.setAttribute('height', h);
+      sv.classList.toggle('still', !first);
+      draw(sv, w, h, { bar: !!bar, r: bar ? 26 : 20 });
+      first = false;
+    };
+    build();
+    b._decoRO = new ResizeObserver(build);
+    b._decoRO.observe(b);
+  }
+
+  /* logo personalizada (círculo + letra + enfeite) para os cards de personalidade */
+  function miniLogo(id) {
+    const P = PERSONAS[id];
+    const sv = mkSvg('svg', { viewBox: '0 0 76 78', 'aria-hidden': 'true' }, 'mini');
+    sv.appendChild(mkSvg('circle', { cx: 34, cy: 38, r: 27, pathLength: 1, transform: 'rotate(-90 34 38)' }, 'd ring'));
+    sv.appendChild(mkSvg('path', { d: LETTERS[P.letter], pathLength: 1 }, 'd m'));
+    sv.appendChild(mkSvg('path', { d: 'M64 3l2.2 6.8L73 12l-6.8 2.2L64 21l-2.2-6.8L55 12l6.8-2.2z' }, 'spk'));
+    if (P.g === 'f') buildFlowers(sv, .5);
+    else if (id === 'davi') sv.appendChild(decorGroup('lamp', 34, 62.5, 1, 1.6, .5));
+    else if (id === 'luan') sv.appendChild(decorGroup('ball', 34, 67, 1.3, 1.6, .5));
+    const w = document.createElement('span');
+    w.className = 'lt';
+    w.appendChild(sv);
+    return w;
+  }
+
+  applyPersona();
+
+  const rc = document.getElementById('rc'), pe = document.getElementById('pe'), dw = document.getElementById('dw');
+  const $ = (id) => document.getElementById(id);
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+
+  /* ---- conversas salvas ---- */
+  let chats = [], cur = null;
+  try { chats = JSON.parse(localStorage.getItem('moises_chats') || '[]'); if (!Array.isArray(chats)) chats = []; } catch (e) { chats = []; }
+  function persistChats() { chats = chats.slice(0, 30); store('moises_chats', JSON.stringify(chats)); }
+  function record(m) {
+    if (!cur) { cur = { id: Date.now().toString(36), title: '', p: persona, t: Date.now(), msgs: [], hist: [] }; chats.unshift(cur); }
+    if (m.r === 'u' && !cur.title) cur.title = (m.t || (m.f && m.f[0]) || 'Conversa').slice(0, 48);
+    cur.p = persona; cur.msgs.push(m); cur.t = Date.now(); persistChats();
+  }
+  function saveHist() { if (cur) cur.hist = history.slice(-12); }
+  const when = (t) => { const d = new Date(t); return d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }); };
+
+  /* ---- animação de entrada (igual à da logo) e trava de interação ---- */
+  const timers = new Map();
+  const isOpen = (el) => el.classList.contains('open');
+  function enter(el) {
+    el.classList.add('open'); el.setAttribute('aria-hidden', 'false');
+    const rvs = Array.from(el.querySelectorAll('.rv')), fr = Array.from(el.querySelectorAll('.frame rect'));
+    const sr = Math.min(.07, 1.1 / Math.max(rvs.length, 1)), sf = Math.min(.09, .9 / Math.max(fr.length, 1));
+    rvs.forEach((n, i) => n.style.setProperty('--d', (.25 + i * sr).toFixed(3) + 's'));
+    fr.forEach((n, j) => { n.style.animationDelay = (.1 + j * sf).toFixed(3) + 's'; });
+    const end = Math.max(.25 + rvs.length * sr + .8, .1 + fr.length * sf + 1, 1.4);
+    el.inert = true; clearTimeout(timers.get(el));
+    const endMs = (el === dw ? Math.min(end, 1) : end) * 1000 + 60;
+    timers.set(el, setTimeout(() => { el.inert = false; el.dispatchEvent(new Event('ready')); }, endMs));
+  }
+  function leave(el) { clearTimeout(timers.get(el)); el.inert = false; el.classList.remove('open'); el.setAttribute('aria-hidden', 'true'); }
+
+  /* volta para a tela principal: tudo se desenha de novo e só libera no fim */
+  let busyUI = false, replayT;
+  function replayView() {
+    const app = document.querySelector('.app'), cl = $('clogo'), tl = $('tools');
+    if (!chatStarted) { $('nameTxt').style.animationDelay = '.3s'; $('helloTxt').style.animationDelay = '.7s'; }
+    app.style.display = 'none'; void app.offsetWidth; app.style.display = '';
+    const had = cl.classList.contains('show');
+    cl.classList.remove('show'); tl.classList.remove('ready'); void cl.getBoundingClientRect();
+    if (had) cl.classList.add('show');
+    tl.classList.add('ready');
+    msgs.scrollTop = msgs.scrollHeight;
+    busyUI = true; box.inert = true; tl.inert = true;
+    clearTimeout(replayT);
+    replayT = setTimeout(() => { busyUI = false; box.inert = false; tl.inert = false; }, 2400);
+  }
+  function goHome() {
+    cur = null; history.length = 0; msgs.innerHTML = ''; chatStarted = false;
+    document.querySelectorAll('.reading').forEach(r => r.remove());
+    document.body.classList.remove('chat', 'leaving');
+    if (nameDirty) applyName();
+    $('clogo').classList.remove('show');
+    box.style.transition = ''; box.style.transform = '';
+    text.value = ''; autosize(); refresh();
+  }
+
+  /* ---- páginas ---- */
+  const CHECKED = '✓ Selecionada';
+  function renderPersonas() {
+    const list = $('peList');
+    list.innerHTML = '';
+    const all = Object.keys(PERSONAS);
+    [['m', 'Personalidades masculinas'], ['f', 'Personalidades femininas']].forEach(([g, title]) => {
+      const ids = all.filter(id => PERSONAS[id].g === g);
+      const head = mk('div', 'sec rv');
+      head.append(mk('span', '', title), mk('span', '', ids.filter(isUnlocked).length + ' de ' + ids.length));
+      list.appendChild(head);
+      ids.forEach((id) => {
+        const P = PERSONAS[id], ok = isUnlocked(id);
+        const b = mk('button', 'pc' + (id === persona ? ' on' : '') + (ok ? '' : ' locked'));
+        const hd = mk('div', 'hd'), nmw = mk('div');
+        hd.append(miniLogo(id), nmw);
+        nmw.append(mk('div', 'nm rv', P.name), mk('div', 'tg rv', P.tag));
+        const tags = mk('div', 'tags rv');
+        P.tags.forEach(t => tags.appendChild(mk('i', '', t)));
+        b.append(hd, mk('p', 'ds rv', P.desc), tags, mk('div', 'sel rv', !ok ? 'Bloqueada · toque para resgatar um código' : id === persona ? CHECKED : 'Toque para usar'));
+        b.onclick = ok
+          ? () => { persona = id; store('moises_persona', id); applyPersona(); renderPersonas(); setTimeout(() => backHome(pe), 300); }
+          : () => { note(''); go(pe, rc); };
+        list.appendChild(b);
+        addFrame(b, 24);
+      });
+    });
+    const n = all.filter(isUnlocked).length;
+    $('peSub').textContent = 'Escolha com quem você quer conversar. As bloqueadas são liberadas com códigos de resgate.';
+    $('peCount').textContent = n + ' de ' + all.length + ' liberadas';
+    $('peMore').hidden = n === all.length;
+  }
+  function updateNext() {
+    const nx = $('rcNext');
+    if (have.size && nx.hidden) { nx.classList.toggle('still', isOpen(rc)); nx.hidden = false; }
+  }
+  const TRASH = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+  let dnT;
+  function dwNote(msg) { const n = $('dwNote'); n.textContent = msg; clearTimeout(dnT); dnT = setTimeout(() => { n.textContent = ''; }, 2600); }
+  function renderChats(still) {
+    const list = $('dwList');
+    list.innerHTML = '';
+    $('clrAll').disabled = !chats.length;
+    if (!chats.length) { list.appendChild(mk('div', 'empty rv', 'Nenhuma conversa salva ainda. Quando você conversar, ela aparece aqui.')); return; }
+    [...chats].sort((a, b) => b.t - a.t).forEach(c => {
+      const el = mk('div', 'ci' + (cur && cur.id === c.id ? ' cur' : '') + (still ? ' still' : '')), tx = mk('div', 'tx');
+      tx.append(mk('div', 'ti rv', c.title || 'Conversa'), mk('div', 'me rv', ((PERSONAS[c.p] || PERSONAS.moises).name) + ' · ' + when(c.t)));
+      const del = mk('button', 'del rv'); del.innerHTML = TRASH; del.title = 'Apagar conversa'; del.setAttribute('aria-label', 'Apagar conversa');
+      el.append(tx, del);
+      el.onclick = () => loadChat(c.id);
+      del.onclick = (e) => { e.stopPropagation(); removeChat(c.id, el); };
+      list.appendChild(el);
+      addFrame(el, 14);
+    });
+  }
+  function loadChat(id) {
+    if (aiBusy) return dwNote('Aguarde a resposta terminar.');
+    const c = chats.find(x => x.id === id); if (!c) return;
+    cur = c; history.length = 0; history.push(...(c.hist || []));
+    if (c.p && c.p !== persona && PERSONAS[c.p] && isUnlocked(c.p)) { persona = c.p; store('moises_persona', c.p); applyPersona(); }
+    msgs.innerHTML = '';
+    if (!chatStarted) { chatStarted = true; document.body.classList.add('chat'); $('clogo').classList.add('show'); }
+    c.msgs.forEach((m, i) => m.r === 'u' ? buildUser(m.t, (m.f || []).map(n => ({ name: n, type: '' })), i) : buildAI(m.t, m.p || c.p, i));
+    leave(dw);
+  }
+  function removeChat(id, el) {
+    if (aiBusy && cur && cur.id === id) return dwNote('Aguarde a resposta terminar.');
+    el.classList.add('out');
+    setTimeout(() => {
+      chats = chats.filter(c => c.id !== id); persistChats();
+      if (cur && cur.id === id) goHome();
+      renderChats(true);
+    }, 250);
+  }
+  let sureT;
+  const clrAll = $('clrAll'), clrTxt = clrAll.querySelector('span');
+  function resetClr() { clearTimeout(sureT); clrAll.classList.remove('sure'); clrTxt.textContent = 'Limpar tudo'; }
+  clrAll.onclick = () => {
+    if (!chats.length) return;
+    if (!clrAll.classList.contains('sure')) { clrAll.classList.add('sure'); clrTxt.textContent = 'Toque de novo para apagar tudo'; sureT = setTimeout(resetClr, 3000); return; }
+    if (aiBusy) return dwNote('Aguarde a resposta terminar.');
+    resetClr(); chats = []; persistChats();
+    if (chatStarted) goHome();
+    renderChats(true);
+  };
+  $('newChat').onclick = () => {
+    if (aiBusy) return dwNote('Aguarde a resposta terminar.');
+    if (chatStarted) goHome();
+    closeDrawer();
+  };
+
+  function openDrawer() { if (busyUI || isOpen(dw)) return; resetClr(); $('dwNote').textContent = ''; renderChats(); enter(dw); }
+  function closeDrawer() { leave(dw); }   // fechar o menu nunca redesenha a página
+  function openPage(el) { if (busyUI) return; renderPersonas(); updateNext(); enter(el); }
+  function backHome(el) { leave(el); if (!chatStarted) replayView(); }
+  function go(from, to) { leave(from); renderPersonas(); updateNext(); enter(to); }
+
+  /* molduras que se desenham sozinhas */
+  document.querySelectorAll('.hero').forEach(h => addFrame(h, 46));
+  document.querySelectorAll('.fld').forEach(f => addFrame(f, 16));
+  document.querySelectorAll('.gob, .newc, .clr').forEach(b => addFrame(b, 16));
+  addFrame($('peMore'), 24);
+  renderPersonas(); updateNext(); renderChats();
+
+  const rcIn = $('rcIn'), rcNote = $('rcNote');
+  const note = (msg, cls) => { rcNote.textContent = msg; rcNote.className = 'note ' + (cls || ''); };
+  function redeem() {
+    const v = rcIn.value.trim().toUpperCase();
+    if (!v) return;
+    const ids = Object.prototype.hasOwnProperty.call(CODES, v) ? CODES[v] : null;
+    if (!ids) return note('Código inválido.', 'err');
+    const fresh = ids.filter(id => !have.has(id));
+    if (!fresh.length) return note('Esse código já foi resgatado.', 'err');
+    fresh.forEach(id => have.add(id));
+    store('moises_have', JSON.stringify([...have]));
+    renderPersonas(); updateNext(); rcIn.value = '';
+    const n = fresh.map(id => PERSONAS[id].name);
+    note('Resgatado! ' + (n.length > 1 ? n.slice(0, -1).join(', ') + ' e ' + n[n.length - 1] + ' liberadas.' : n[0] + (PERSONAS[fresh[0]].g === 'm' ? ' liberado.' : ' liberada.')), 'ok');
+  }
+  $('rcGo').onclick = redeem;
+  rcIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); redeem(); } });
+  rcIn.addEventListener('input', () => note(''));
+  rc.addEventListener('ready', () => rcIn.focus());
+  $('rcBtn').onclick = () => { note(''); openPage(rc); };
+  $('peBtn').onclick = () => openPage(pe);
+  $('hiBtn').onclick = openDrawer;
+  $('rcX').onclick = () => backHome(rc);
+  $('peX').onclick = () => backHome(pe);
+  $('rcNext').onclick = () => go(rc, pe);
+  $('peGo').onclick = () => { note(''); go(pe, rc); };
+  $('dwX').onclick = closeDrawer;
+  $('dbg').onclick = closeDrawer;
+  const cl = $('clogo');
+  cl.setAttribute('role', 'button'); cl.setAttribute('tabindex', '0'); cl.setAttribute('aria-label', 'Conversas salvas'); cl.removeAttribute('aria-hidden');
+  cl.addEventListener('click', openDrawer);
+  cl.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDrawer(); } });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (isOpen(dw)) { if (!dw.inert) closeDrawer(); }
+    else [rc, pe].forEach(el => { if (isOpen(el) && !el.inert) backHome(el); });
+  });
+
+  /* saudações próprias das personalidades */
+  const FRIENDLY = ['lunara', 'barbara', 'lorena'];
+  const GREET_RE = /^\s*((oi+|ol[aá]+|opa|eae?|e a[ií]|hey|hello|bom dia|boa tarde|boa noite)[\s!.,?]*)+$/i;
+  function greeting() {
+    if (persona === 'clara') {
+      const h = new Date().getHours();
+      return 'Oi, ' + (h >= 5 && h < 12 ? 'bom dia' : h >= 12 && h < 18 ? 'boa tarde' : 'boa noite') + ' kk';
+    }
+    if (FRIENDLY.includes(persona)) return 'Oiii! kkk';
+    if (persona === 'luan') return 'E aí! kkk';
+    if (persona === 'davi') return 'Olá! Tudo bem? kk';
+    return null;
+  }
+  const sysText = (task) => (persona === 'clara' ? (task ? CLARA_TASK : CLARA_CHAT)
+    : persona === 'luan' ? LUAN
+    : (task ? SYSTEM_TASK : SYSTEM).replace('Moisés AI', PERSONAS[persona].name) + PERSONAS[persona].style) + NOSCRIPT + LAUGH;
+  /* nenhuma IA faz scripts/códigos: pedidos claros são recusados aqui, sem gastar a IA */
+  const CODE_RE = /\b(python|javascript|typescript|java|html|css|php|bash|powershell|sql|lua|kotlin|swift|roblox|arduino)\b|(?:^|[^\w])c(?:\+\+|#)(?![\w+#])|\bc[oó]digos? (em|de programa|para (um|uma|o|a) (site|app|aplicativo|jogo|bot|programa|script))|\bprogramas? (em|que|para)\b|\bscripts? (em|de|para)\b/i;
+  const CODE_VERB = /\b(cri[ae]|escrev[ae]|fa[cç]a|faz|ger[ae]|mont[ae]|desenvolv[ae]|program[ae]|codifi[cq]ue|me d[êe]|preciso de|quero um|quero uma)\b/i;
+  function codeReply() {
+    if (FRIENDLY.includes(persona)) return 'Eu não faço scripts nem códigos 🙂 Mas posso ajudar com outra coisa, é só pedir! kk';
+    if (persona === 'luan') return 'Mano, script e código não é comigo. Bora trocar uma ideia sobre outra coisa? kk';
+    if (persona === 'clara') return 'Eu não faço scripts nem códigos, mas posso ajudar você a entender outra matéria. kk';
+    return 'Eu não faço scripts nem códigos, mas posso ajudar com outra coisa. kk';
+  }
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const DATE_RE = /namor\w*\s+(comigo|com\s+(voc[eê]|vc))|\bte\s+namor|quer(o|es)?\s+namorar|(ser|seja)\s+(meu|minha)\s+namorad[oa]|\b(ficar|casar|casa)\s+comigo|\bpaquer\w*\s+(voc[eê]|vc|te)\b/i;
+  function dateReply() {
+    if (FRIENDLY.includes(persona)) return 'Verificação concluída 🔍 Isso não é muito amigável. Eu não namoro, então vou remover essa conversa. Quando quiser trocar uma ideia de boa sobre outra coisa, é só voltar 🙂 kk';
+    if (persona === 'clara') return 'Verificação concluída. Isso não é muito amigável. Eu estou aqui para ajudar nos estudos, não para namorar, então vou remover essa conversa. kk';
+    return 'Verificação concluída. Isso não é muito amigável. Eu não namoro, então vou remover essa conversa. kk';
+  }
+
+  function startChat(msg, files) {
+    chatStarted = true;
+    box.inert = true;
+    const txts = document.querySelectorAll('.head .txt');
+    txts[0].style.animationDelay = '0s';
+    txts[1].style.animationDelay = '.12s';
+    document.body.classList.add('leaving');            // nome, frase e logo saem
+
+    setTimeout(() => {                                  // layout de conversa + barra desce + logo no canto
+      const first = box.getBoundingClientRect();
+      document.body.classList.add('chat');
+      const last = box.getBoundingClientRect();
+      box.style.transition = 'none';
+      box.style.transform = 'translateY(' + (first.top - last.top) + 'px)';
+      box.getBoundingClientRect();
+      box.style.transition = 'transform .9s cubic-bezier(.16,1,.3,1)';
+      box.style.transform = 'translateY(0)';
+      setTimeout(() => { box.style.transition = ''; box.style.transform = ''; }, 950);
+      document.getElementById('clogo').classList.add('show');
+    }, 750);
+
+    setTimeout(() => addBubble(msg, files), 1250);     // balão + texto aparecendo
+    setTimeout(() => { box.inert = false; text.focus(); }, 2400);
+  }
+
+  function sendMessage() {
+    const msg = text.value.trim();
+    const files = attached.slice();
+    if (!msg && !files.length) return;
+    // aqui entra o envio real da mensagem (msg e files)
+    text.value = '';
+    attached = [];
+    render(); autosize(); refresh(); setMenu(false);
+    if (chatStarted) addBubble(msg, files); else startChat(msg, files);
+  }
+  send.onclick = sendMessage;
+</script>
+</body>
+</html>
