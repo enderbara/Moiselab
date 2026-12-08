@@ -1082,7 +1082,7 @@
   /* =====================  IA (Gemini)  =====================
      Configurada para gastar o mínimo de tokens:
      modelo mais barato, resposta curta, pouco histórico, anexos reduzidos e limite por dia. */
-  const GEMINI_KEY = String((window.APP_CONFIG && window.APP_CONFIG.GEMINI_KEY) || '').trim();   // vem do config.js (fica fora do GitHub)
+  const GEMINI_KEY = 'AQ.Ab8RN6KEeivyIBDOau4bVcOPyeZtyUN6b5G0p85c8ZwEJkgHZQ';
   const MODEL = 'gemini-3.5-flash-lite';      // modelo de texto mais barato do Google hoje
   const MAX_OUT = 350;                        // máximo de tokens de resposta
   const HISTORY_MSGS = 6;                     // só as últimas 6 mensagens vão como contexto
@@ -1097,6 +1097,7 @@
   const SYSTEM = 'Você é o Moisés AI. Responda sempre em português do Brasil, de forma curta e direta (no máximo 3 frases, salvo se pedirem mais detalhe). Use texto simples, sem markdown, sem narrar seu raciocínio e sem repetir a pergunta. Se precisar de fórmula, escreva em LaTeX com $...$ (nunca use $ para dinheiro).';
 
   const history = [];
+  const fetchT = (url, opt, ms) => { let tm; return Promise.race([fetch(url, opt), new Promise((_, rej) => { tm = setTimeout(() => rej(new Error('timeout')), ms); })]).finally(() => clearTimeout(tm)); };
 
   const TEXTY = /\.(txt|md|csv|json|js|ts|py|html|css|xml|log|ya?ml|sql|java|c|h|cpp|php|jsx|tsx|rb|go|rs|sh|ini|toml|tex)$/i;
   const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
@@ -1180,17 +1181,15 @@
       const gen = { maxOutputTokens: task ? MAX_OUT_TASK : MAX_OUT };
       if (task) gen.thinkingConfig = { thinkingLevel: 'low' };
       const post = () => {
-        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 60000);
-        return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
+        return fetchT('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: sysText(task, lg) }] },
             contents,
             generationConfig: gen
-          }),
-          signal: ac.signal
-        }).finally(() => clearTimeout(tm));
+          })
+        }, 60000);
       };
       let r = await post();
       if (r.status === 400 && gen.thinkingConfig) { delete gen.thinkingConfig; r = await post(); }
@@ -1865,8 +1864,7 @@
     apiChecking = true; setApi('chk');
     try {
       if (!GEMINI_KEY) throw new Error('nokey');
-      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 10000);
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': GEMINI_KEY }, signal: ac.signal }).finally(() => clearTimeout(tm));
+      const r = await fetchT('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': GEMINI_KEY } }, 10000);
       setApi(r.ok ? 'ok' : 'bad');
     } catch (e) { setApi('bad'); }
     apiChecking = false;
