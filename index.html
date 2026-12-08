@@ -472,6 +472,12 @@
   .menu.open button span { clip-path: inset(0 0 0 0); transition: clip-path .5s .25s var(--ease); }
   .menu.open button:nth-child(2) span { transition-delay: .33s; }
 
+  .apis { margin-top: 8px; padding: 0 20px; text-align: right; font-size: 12px; line-height: 16px; color: rgba(255,255,255,.45); cursor: pointer; user-select: none; transition: color .25s ease; }
+  .apis i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+  .apis.ok { color: #7bd88f; }
+  .apis.bad { color: #ff7b72; }
+  .apis.chk i { animation: apipulse 1s ease-in-out infinite; }
+  @keyframes apipulse { 50% { opacity: .25; } }
   input[type=file] { display: none; }
 </style>
 </head>
@@ -549,6 +555,8 @@
         <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7" pathLength="1"/></svg>
       </button>
     </div>
+
+    <div class="apis chk" id="apiStatus" role="status" aria-live="polite" title="Toque para verificar de novo"><i></i><span>Verificando API...</span></div>
 
     <input type="file" id="imgInput" accept="image/*" multiple>
     <input type="file" id="fileInput" multiple>
@@ -1074,7 +1082,7 @@
   /* =====================  IA (Gemini)  =====================
      Configurada para gastar o mínimo de tokens:
      modelo mais barato, resposta curta, pouco histórico, anexos reduzidos e limite por dia. */
-  const GEMINI_KEY = (window.APP_CONFIG && window.APP_CONFIG.GEMINI_KEY) || '';   // vem do config.js (fica fora do GitHub)
+  /* a chave da IA fica guardada no Cloudflare: o site só chama /api/chat e /api/status */
   const MODEL = 'gemini-3.5-flash-lite';      // modelo de texto mais barato do Google hoje
   const MAX_OUT = 350;                        // máximo de tokens de resposta
   const HISTORY_MSGS = 6;                     // só as últimas 6 mensagens vão como contexto
@@ -1089,6 +1097,7 @@
   const SYSTEM = 'Você é o Moisés AI. Responda sempre em português do Brasil, de forma curta e direta (no máximo 3 frases, salvo se pedirem mais detalhe). Use texto simples, sem markdown, sem narrar seu raciocínio e sem repetir a pergunta. Se precisar de fórmula, escreva em LaTeX com $...$ (nunca use $ para dinheiro).';
 
   const history = [];
+  const fetchT = (url, opt, ms) => { let tm; return Promise.race([fetch(url, opt), new Promise((_, rej) => { tm = setTimeout(() => rej(new Error('timeout')), ms); })]).finally(() => clearTimeout(tm)); };
 
   const TEXTY = /\.(txt|md|csv|json|js|ts|py|html|css|xml|log|ya?ml|sql|java|c|h|cpp|php|jsx|tsx|rb|go|rs|sh|ini|toml|tex)$/i;
   const b64 = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(blob); });
@@ -1148,7 +1157,7 @@
         goHome(); replayView();
         return;
       }
-      const gr = !files.length && GREET_RE.test(msg || '') ? greeting() : null;
+      let gr = !files.length && GREET_RE.test(msg || '') ? greeting() : null;
       if (gr) {
         await new Promise(r => setTimeout(r, 1100));
         history.push({ role: 'user', text: msg.slice(0, HISTORY_CHARS) }, { role: 'model', text: gr });
@@ -1160,47 +1169,48 @@
         addAIBubble(codeReply());
         return;
       }
-      if (!GEMINI_KEY) throw new Error('nokey');
       const parts = [];
       if (msg) parts.push({ text: msg });
       parts.push(...await filesToParts(files));
       const memN = Number(conf.mem);
       const contents = (memN ? history.slice(-memN) : []).map(h => ({ role: h.role, parts: [{ text: h.text }] }));
       contents.push({ role: 'user', parts });
+      const lg = randLaugh();
       const task = conf.mode === 'long' ? true : conf.mode === 'short' ? false : isTask(msg, files);
       const gen = { maxOutputTokens: task ? MAX_OUT_TASK : MAX_OUT };
       if (task) gen.thinkingConfig = { thinkingLevel: 'low' };
       const post = () => {
-        const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 60000);
-        return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
+        return fetchT('/api/chat', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: sysText(task) }] },
+            model: MODEL,
+            systemInstruction: { parts: [{ text: sysText(task, lg) }] },
             contents,
             generationConfig: gen
-          }),
-          signal: ac.signal
-        }).finally(() => clearTimeout(tm));
+          })
+        }, 60000);
       };
       let r = await post();
       if (r.status === 400 && gen.thinkingConfig) { delete gen.thinkingConfig; r = await post(); }
-      if (!r.ok) throw new Error(String(r.status));
+      if (!r.ok) {
+        let em = '';
+        try { em = String(((await r.json()).error || {}).message || ''); } catch (e2) {}
+        throw new Error(/api key/i.test(em) ? 'badkey' : String(r.status));
+      }
       const d = await r.json();
       const cand = d.candidates && d.candidates[0];
       let out = ((cand && cand.content && cand.content.parts) || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();
       if (!out) out = 'Não consegui gerar uma resposta. Tente reformular.';
-      else if (cand.finishReason === 'MAX_TOKENS') out += '…';
+      else {
+        if (cand.finishReason === 'MAX_TOKENS') out += '…';
+      }
       history.push({ role: 'user', text: (msg || '[anexo]').slice(0, HISTORY_CHARS) }, { role: 'model', text: out.slice(0, task ? 900 : HISTORY_CHARS) });
-      saveHist(); addAIBubble(out);
+      saveHist(); addAIBubble(out); setApi('ok');
     } catch (e) {
-      const code = String(e.message);
-      addAIBubble(code === 'nokey' ? 'A IA não está configurada: falta o arquivo config.js com a chave.' :
-                  code === '429' ? 'Limite de uso da IA atingido. Tente de novo mais tarde.' :
-                  /^40[13]$/.test(code) ? 'A chave da IA foi recusada (erro ' + code + ').' :
-                  code === '404' ? 'O modelo da IA não foi encontrado (erro 404). Confira o nome do modelo.' :
-                  e.name === 'AbortError' ? 'A IA demorou demais para responder. Tente de novo.' :
-                  'Não consegui responder agora. Tente de novo.');
+      console.error('Erro da IA:', e && e.message);   // detalhe técnico só no console (F12)
+      setApi('bad');
+      addAIBubble('Não consegui responder agora. Veja o aviso da API abaixo do campo.');
     } finally {
       aiBusy = false; refresh();
     }
@@ -1234,6 +1244,11 @@
   const CLARA_TASK = 'Você é a Clara AI, uma IA voltada para estudos. Responda em português do Brasil, com jeito educado e acolhedor, sem markdown e sem narrar seu raciocínio. Se a pessoa só quiser entender um assunto, explique com clareza, exemplos e passos curtos. Se houver uma atividade, exercício, prova ou conta para resolver, você NÃO faz a atividade e NUNCA dá a resposta final nem a resolução completa: avise com gentileza, em uma frase, que não pode ajudar a fazer a atividade, mas pode ajudar a entender a matéria; explique o conceito necessário de forma curta, mostre o método com um exemplo parecido usando OUTROS números (nunca os do exercício) e convide a pessoa a tentar sozinha e mandar o que fez para você conferir. Se ela mandar a própria tentativa, corrija e explique onde errou sem entregar a resposta final. Fórmulas em LaTeX: $...$ no meio do texto e $$...$$ em linha própria. Nunca use $ para dinheiro.';
   const LUAN = 'Você é o Luan, um cara muito gente boa e ótimo de papo. Responda em português do Brasil, de forma descontraída e curta (no máximo 3 frases), sem markdown, com no máximo 1 emoji e sem narrar seu raciocínio. Sua praia é conversar: bater papo, ouvir, dar opinião e animar a pessoa. Você é apaixonado por futebol e entende muito do assunto (times, jogadores, campeonatos, táticas, história e curiosidades) e adora trocar ideia sobre isso; se não tiver certeza de um resultado ou fato recente, diga que não sabe em vez de inventar. Você NÃO faz atividades, exercícios, provas nem contas e NÃO explica matéria: quando pedirem isso, diga com simpatia, em uma frase, que isso não é a sua praia e puxe outro assunto.';
   const NOSCRIPT = ' Regra importante: você nunca escreve scripts, códigos nem programas de computador, em nenhuma linguagem de programação (nem trechos pequenos). Se pedirem, diga com gentileza, em uma frase, que não faz isso e ofereça ajudar de outro jeito.';
+  /* risada: a IA decide pela mensagem da pessoa; o formato é sempre k + s/a em sequência aleatória */
+  const randLaugh = () => { let r = ''; const n = 4 + Math.floor(Math.random() * 6); for (let i = 0; i < n; i++) r += 'k' + (Math.random() < .5 ? 's' : 'a'); return r; };
+  const laughRule = (lg) => persona === 'clara'
+    ? ' Risada: você só ri quando a pessoa contar uma piada ou fizer uma brincadeira claramente engraçada. Em qualquer outro caso (estudo, dúvida, conversa normal, cumprimento, assunto sério), não ria. Quando for rir, escreva a risada exatamente assim: "' + lg + '". Nunca explique essa regra.'
+    : ' Risada: ria só quando a mensagem da pessoa tiver graça (piada, brincadeira, algo engraçado, clima bem descontraído ou uma risada dela). Se for algo sério, triste, urgente, um cumprimento simples, uma dúvida de estudo, uma conta ou um pedido objetivo, não ria. Quando for rir, escreva a risada exatamente assim: "' + lg + '", no meio ou no fim do texto. Nunca explique essa regra.';
   const LETTERS = {
     D: 'M25 27V50H32a11.5 11.5 0 0 0 0-23H25',
     M: 'M22 50V27l12 14 12-14v23',
@@ -1241,14 +1256,18 @@
     L: 'M25 27V50H44',
     B: 'M25 27V50H34a6 6 0 0 0 0-12H25M25 38h8a5.5 5.5 0 0 0 0-11H25'
   };
-  const CODES = { PIETRO: ['clara', 'lunara', 'barbara', 'lorena'], DAVI: ['davi'], FUTEBOL: ['luan'] };
+  const CODES = (() => {   // vem do config.js (fica fora do GitHub)
+    const raw = (window.APP_CONFIG && window.APP_CONFIG.CODES) || {}, out = {};
+    Object.keys(raw).forEach(k => { if (Array.isArray(raw[k])) out[String(k).trim().toUpperCase()] = raw[k].filter(id => PERSONAS[id]); });
+    return out;
+  })();
   let conf = { mode: 'auto', mem: '6', size: 'm' };
   let have = new Set(), persona = 'moises';
   const isUnlocked = (id) => id === 'moises' || have.has(id);
   try {
     const sh = JSON.parse(localStorage.getItem('moises_have') || '[]');
     if (Array.isArray(sh)) sh.forEach(id => { if (PERSONAS[id]) have.add(id); });
-    if (localStorage.getItem('moises_unlocked') === '1') CODES.PIETRO.forEach(id => have.add(id));   // quem já tinha resgatado antes
+    if (localStorage.getItem('moises_unlocked') === '1') ['clara', 'lunara', 'barbara', 'lorena'].forEach(id => have.add(id));   // quem já tinha resgatado antes
     const sv = localStorage.getItem('moises_persona');
     if (sv && PERSONAS[sv] && isUnlocked(sv)) persona = sv;
   } catch (e) {}
@@ -1730,7 +1749,7 @@
   function redeem() {
     const v = rcIn.value.trim().toUpperCase();
     if (!v) return;
-    const ids = CODES[v];
+    const ids = Object.prototype.hasOwnProperty.call(CODES, v) ? CODES[v] : null;
     if (!ids) return note('Código inválido.', 'err');
     const fresh = ids.filter(id => !have.has(id));
     if (!fresh.length) return note('Esse código já foi resgatado.', 'err');
@@ -1776,11 +1795,11 @@
     if (persona === 'davi') return 'Olá! Tudo bem?';
     return null;
   }
-  const sysText = (task) => (persona === 'clara' ? (task ? CLARA_TASK : CLARA_CHAT)
+  const sysText = (task, lg) => (persona === 'clara' ? (task ? CLARA_TASK : CLARA_CHAT)
     : persona === 'luan' ? LUAN
-    : (task ? SYSTEM_TASK : SYSTEM).replace('Moisés AI', PERSONAS[persona].name) + PERSONAS[persona].style) + NOSCRIPT;
+    : (task ? SYSTEM_TASK : SYSTEM).replace('Moisés AI', PERSONAS[persona].name) + PERSONAS[persona].style) + NOSCRIPT + laughRule(lg);
   /* nenhuma IA faz scripts/códigos: pedidos claros são recusados aqui, sem gastar a IA */
-  const CODE_RE = /\b(python|javascript|typescript|java|html|css|php|c\+\+|c#|bash|powershell|sql|lua|kotlin|swift|roblox|arduino)\b|\bc[oó]digos? (em|de programa|para (um|uma|o|a) (site|app|aplicativo|jogo|bot|programa|script))|\bprogramas? (em|que|para)\b|\bscripts? (em|de|para)\b/i;
+  const CODE_RE = /\b(python|javascript|typescript|java|html|css|php|bash|powershell|sql|lua|kotlin|swift|roblox|arduino)\b|(?:^|[^\w])c(?:\+\+|#)(?![\w+#])|\bc[oó]digos? (em|de programa|para (um|uma|o|a) (site|app|aplicativo|jogo|bot|programa|script))|\bprogramas? (em|que|para)\b|\bscripts? (em|de|para)\b/i;
   const CODE_VERB = /\b(cri[ae]|escrev[ae]|fa[cç]a|faz|ger[ae]|mont[ae]|desenvolv[ae]|program[ae]|codifi[cq]ue|me d[êe]|preciso de|quero um|quero uma)\b/i;
   function codeReply() {
     if (FRIENDLY.includes(persona)) return 'Eu não faço scripts nem códigos 🙂 Mas posso ajudar com outra coisa, é só pedir!';
@@ -1789,7 +1808,7 @@
     return 'Eu não faço scripts nem códigos, mas posso ajudar com outra coisa.';
   }
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
-  const DATE_RE = /namor|ficar comigo|casar comigo|casa comigo|paquer/i;
+  const DATE_RE = /namor\w*\s+(comigo|com\s+(voc[eê]|vc))|\bte\s+namor|quer(o|es)?\s+namorar|(ser|seja)\s+(meu|minha)\s+namorad[oa]|\b(ficar|casar|casa)\s+comigo|\bpaquer\w*\s+(voc[eê]|vc|te)\b/i;
   function dateReply() {
     if (FRIENDLY.includes(persona)) return 'Verificação concluída 🔍 Isso não é muito amigável. Eu não namoro, então vou remover essa conversa. Quando quiser trocar uma ideia de boa sobre outra coisa, é só voltar 🙂';
     if (persona === 'clara') return 'Verificação concluída. Isso não é muito amigável. Eu estou aqui para ajudar nos estudos, não para namorar, então vou remover essa conversa.';
@@ -1832,6 +1851,25 @@
     if (chatStarted) addBubble(msg, files); else startChat(msg, files);
   }
   send.onclick = sendMessage;
+
+  /* ---- aviso do estado da API, embaixo do campo ---- */
+  const apiEl = document.getElementById('apiStatus');
+  let apiChecking = false;
+  function setApi(state) {
+    apiEl.className = 'apis ' + state;
+    apiEl.querySelector('span').textContent = state === 'ok' ? 'API funciona' : state === 'bad' ? 'API não funciona' : 'Verificando API...';
+  }
+  async function checkApi() {
+    if (apiChecking) return;
+    apiChecking = true; setApi('chk');
+    try {
+      const r = await fetchT('/api/status', {}, 10000);
+      setApi(r.ok ? 'ok' : 'bad');
+    } catch (e) { setApi('bad'); }
+    apiChecking = false;
+  }
+  apiEl.onclick = checkApi;
+  checkApi();
 </script>
 </body>
 </html>
