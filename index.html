@@ -472,6 +472,12 @@
   .menu.open button span { clip-path: inset(0 0 0 0); transition: clip-path .5s .25s var(--ease); }
   .menu.open button:nth-child(2) span { transition-delay: .33s; }
 
+  .apis { margin-top: 8px; padding: 0 20px; text-align: right; font-size: 12px; line-height: 16px; color: rgba(255,255,255,.45); cursor: pointer; user-select: none; transition: color .25s ease; }
+  .apis i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; vertical-align: 1px; }
+  .apis.ok { color: #7bd88f; }
+  .apis.bad { color: #ff7b72; }
+  .apis.chk i { animation: apipulse 1s ease-in-out infinite; }
+  @keyframes apipulse { 50% { opacity: .25; } }
   input[type=file] { display: none; }
 </style>
 </head>
@@ -549,6 +555,8 @@
         <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7" pathLength="1"/></svg>
       </button>
     </div>
+
+    <div class="apis chk" id="apiStatus" role="status" aria-live="polite" title="Toque para verificar de novo"><i></i><span>Verificando API...</span></div>
 
     <input type="file" id="imgInput" accept="image/*" multiple>
     <input type="file" id="fileInput" multiple>
@@ -1199,10 +1207,11 @@
         if (cand.finishReason === 'MAX_TOKENS') out += '…';
       }
       history.push({ role: 'user', text: (msg || '[anexo]').slice(0, HISTORY_CHARS) }, { role: 'model', text: out.slice(0, task ? 900 : HISTORY_CHARS) });
-      saveHist(); addAIBubble(out);
+      saveHist(); addAIBubble(out); setApi('ok');
     } catch (e) {
       console.error('Erro da IA:', e && e.message);   // detalhe técnico só no console (F12)
-      addAIBubble('API não funciona.');
+      setApi('bad');
+      addAIBubble('Não consegui responder agora. Veja o aviso da API abaixo do campo.');
     } finally {
       aiBusy = false; refresh();
     }
@@ -1843,6 +1852,27 @@
     if (chatStarted) addBubble(msg, files); else startChat(msg, files);
   }
   send.onclick = sendMessage;
+
+  /* ---- aviso do estado da API, embaixo do campo ---- */
+  const apiEl = document.getElementById('apiStatus');
+  let apiChecking = false;
+  function setApi(state) {
+    apiEl.className = 'apis ' + state;
+    apiEl.querySelector('span').textContent = state === 'ok' ? 'API funciona' : state === 'bad' ? 'API não funciona' : 'Verificando API...';
+  }
+  async function checkApi() {
+    if (apiChecking) return;
+    apiChecking = true; setApi('chk');
+    try {
+      if (!GEMINI_KEY) throw new Error('nokey');
+      const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 10000);
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': GEMINI_KEY }, signal: ac.signal }).finally(() => clearTimeout(tm));
+      setApi(r.ok ? 'ok' : 'bad');
+    } catch (e) { setApi('bad'); }
+    apiChecking = false;
+  }
+  apiEl.onclick = checkApi;
+  checkApi();
 </script>
 </body>
 </html>
