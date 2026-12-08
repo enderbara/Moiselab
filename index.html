@@ -1201,14 +1201,8 @@
       history.push({ role: 'user', text: (msg || '[anexo]').slice(0, HISTORY_CHARS) }, { role: 'model', text: out.slice(0, task ? 900 : HISTORY_CHARS) });
       saveHist(); addAIBubble(out);
     } catch (e) {
-      const code = String(e.message);
-      addAIBubble(code === 'nokey' ? 'A IA não está configurada: falta o arquivo config.js com a chave.' :
-                  code === 'badkey' ? 'A chave da IA é inválida. Confira o GEMINI_KEY no config.js.' :
-                  code === '429' ? 'Limite de uso da IA atingido. Tente de novo mais tarde.' :
-                  /^40[13]$/.test(code) ? 'A chave da IA foi recusada (erro ' + code + ').' :
-                  code === '404' ? 'O modelo da IA não foi encontrado (erro 404). Confira o nome do modelo.' :
-                  e.name === 'AbortError' ? 'A IA demorou demais para responder. Tente de novo.' :
-                  'Não consegui responder agora. Tente de novo.');
+      console.error('Erro da IA:', e && e.message);   // detalhe técnico só no console (F12)
+      addAIBubble('API não funciona.');
     } finally {
       aiBusy = false; refresh();
     }
